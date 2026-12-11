@@ -58,7 +58,9 @@ class DescriptionCap(unittest.TestCase):
         self.assertEqual(len(self.findings('description: "' + "a" * 1001 + '"')), 1)
 
     def test_packaged_over_cap_fixture_is_flagged(self):
-        fixture = HERE.parent / "evals" / "fixtures" / "over-cap"
+        # The fixture is stored under another file name, so that a service which finds skills
+        # by their entry file does not take it for a skill. The validator reads a file as given.
+        fixture = HERE.parent / "evals" / "fixtures" / "over-cap" / "SKILL.fixture.md"
         flagged = [f for f in lint.audit(str(fixture))[1] if "hard cap" in f["finding"]]
         self.assertEqual(len(flagged), 1)
         self.assertEqual(flagged[0]["severity"], "high")
