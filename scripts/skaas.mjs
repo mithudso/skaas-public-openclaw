@@ -298,6 +298,21 @@ function main() {
   if (sameFile(decision.program, fileURLToPath(import.meta.url))) {
     return stop(EXIT.cannotRun, SELF_MESSAGE, argv);
   }
+  // The handlers are in place before anything is started, so that no signal falls into the
+  // time between the start of the tool and its handler. A signal during the version check is
+  // kept until the check is over.
+  /** @type {import("node:child_process").ChildProcess | undefined} */
+  let child;
+  const passed = ["SIGINT", "SIGTERM", "SIGHUP"].map((signal) => {
+    const handler = () => {
+      // Without a tool there is nothing to pass the signal to: the launcher ends as the
+      // signal would have ended it.
+      if (child === undefined) process.exit(128 + (osConstants.signals[signal] ?? 0));
+      else passSignal(child, signal);
+    };
+    process.on(signal, handler);
+    return [signal, handler];
+  });
   const env = { ...toolEnv(), [STARTED_BY_LAUNCHER]: "1" };
   const check = spawnPlan(decision.program, ["--version"]);
   const run = spawnPlan(decision.program, decision.args);
@@ -322,16 +337,11 @@ function main() {
   const problem = clean ? versionProblem(versionLine(answer.stdout)) : null;
   if (problem !== null) return stop(EXIT.tooOld, problem, argv);
 
-  const child = spawn(run.command, run.args, {
+  child = spawn(run.command, run.args, {
     env,
     shell: run.shell,
     stdio: "inherit",
     windowsHide: true,
-  });
-  const passed = ["SIGINT", "SIGTERM", "SIGHUP"].map((signal) => {
-    const handler = () => passSignal(child, signal);
-    process.on(signal, handler);
-    return [signal, handler];
   });
   child.on("error", (error) => {
     // An error after the start comes from a signal that could not be sent: the tool still runs.

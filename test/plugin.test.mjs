@@ -709,6 +709,56 @@ test(
   },
 );
 
+test(
+  "a signal that comes before the tool runs is kept for it, and ends the launcher",
+  POSIX_ONLY,
+  async () => {
+    // The version check takes a while, and the signal arrives in the middle of it.
+    const tool = script(
+      tempDir("tool"),
+      "skaas",
+      [
+        'if [ "$1" = "--version" ]; then sleep 0.6; echo 0.9.21; exit 0; fi',
+        'trap "echo GOT-TERM; exit 0" TERM',
+        "echo READY $$",
+        "while :; do sleep 0.1; done",
+      ].join("\n"),
+    );
+    const child = spawn(process.execPath, [LAUNCHER, "mcp-bridge"], {
+      env: { PATH: "/bin:/usr/bin", SKAAS_PATH: tool },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    const ended = new Promise((resolve) =>
+      child.on("close", (code, signal) => resolve({ code, signal })),
+    );
+    await sleep(250);
+    child.kill("SIGTERM");
+    // A tool that was left running is ended here, so that the test fails and does not hang.
+    const late = setTimeout(() => {
+      const pid = Number(/READY (\d+)/.exec(stdout)?.[1]);
+      if (pid > 0) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // The tool is gone already.
+        }
+      }
+    }, 4000);
+    const result = await ended;
+    clearTimeout(late);
+    // The tool gets the signal as soon as it runs: with its handler in place it ends by itself
+    // (0), and before that the signal ends it (143). The launcher is never ended by the signal
+    // while a tool that it started runs on.
+    assert.equal(result.signal, null, JSON.stringify(result));
+    assert.ok([0, 143].includes(result.code), JSON.stringify(result));
+  },
+);
+
 test("a tool that ignores a signal is killed when its time is over", POSIX_ONLY, async () => {
   const child = spawn("/bin/sh", ["-c", 'trap "" TERM; echo READY; while :; do sleep 0.1; done'], {
     stdio: ["ignore", "pipe", "ignore"],
