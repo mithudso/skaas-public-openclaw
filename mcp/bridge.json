@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "skaas": {
+        "command": "skaas",
+        "args": ["mcp-bridge", "--server", "all"]
+      }
+    }
+  }
+}

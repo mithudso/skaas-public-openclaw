@@ -1,0 +1,14 @@
+{
+  "name": "skaas-openclaw-hooks",
+  "version": "0.1.0",
+  "description": "SKaaS hook pack for OpenClaw: project context at session start and a session record at reset.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "private": true,
+  "openclaw": {
+    "hooks": [
+      "./skaas-context",
+      "./skaas-session-record"
+    ]
+  }
+}

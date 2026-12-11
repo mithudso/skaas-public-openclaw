@@ -1,0 +1,13 @@
+{
+  "mcp": {
+    "servers": {
+      "skaas": {
+        "url": "https://mcp.skaas.io/v1/<org>",
+        "transport": "streamable-http",
+        "headers": {
+          "Authorization": "Bearer ${SKAAS_TOKEN}"
+        }
+      }
+    }
+  }
+}

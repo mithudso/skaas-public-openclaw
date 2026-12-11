@@ -1,0 +1,58 @@
+{
+  "id": "skaas",
+  "name": "SKaaS",
+  "description": "Skills, hooks and the MCP server of SKaaS for OpenClaw: versioned skills on demand, project memory and work tracking, plus the deep optimizer and llms skill families.",
+  "version": "0.1.0",
+  "categories": ["developer-tools"],
+  "activation": {
+    "onStartup": true
+  },
+  "skills": ["./skills/skaas", "./skills/deep-optimizer", "./skills/llms"],
+  "contracts": {
+    "conversationAccess": ["read"]
+  },
+  "mcpServers": {
+    "skaas": {
+      "transport": "stdio",
+      "command": "node",
+      "args": ["./scripts/skaas.mjs", "mcp-bridge", "--server", "all"]
+    }
+  },
+  "recommendedPrompts": [
+    "Find a skill for reviewing this pull request and follow it.",
+    "What is open on this project, and what was decided last?",
+    "Optimize this prompt until no medium finding remains."
+  ],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "suggestSkills": {
+        "type": "boolean",
+        "default": true,
+        "description": "Suggest matching skills from the local SKaaS catalog when a request arrives."
+      },
+      "workHooks": {
+        "type": "boolean",
+        "default": false,
+        "description": "Add project context to sessions and record sessions in the SKaaS project of a bound checkout. This can send prompt and session text to your SKaaS service."
+      },
+      "skaasPath": {
+        "type": "string",
+        "description": "Full path of the skaas command-line tool for the hooks, when it is not on the PATH of the Gateway. The MCP server does not read this setting: see the README."
+      }
+    }
+  },
+  "uiHints": {
+    "suggestSkills": {
+      "label": "Suggest skills"
+    },
+    "workHooks": {
+      "label": "Work hooks (project context and session records)"
+    },
+    "skaasPath": {
+      "label": "Path of the skaas tool",
+      "placeholder": "/usr/local/bin/skaas"
+    }
+  }
+}

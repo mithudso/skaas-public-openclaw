@@ -1,0 +1,512 @@
+{
+ "files": {
+  "hooks/shared/events.js": {
+   "date": "2026-12-11",
+   "findings": 8,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "f6b238b3f324532873c3e9718f133923fcfac9a1",
+   "verdict": ""
+  },
+  "hooks/shared/handlers.js": {
+   "date": "2026-12-11",
+   "findings": 8,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "64765ed0af3abcd41379e60981fad3ab4f6a6d87",
+   "verdict": ""
+  },
+  "hooks/shared/skaas-cli.js": {
+   "date": "2026-12-11",
+   "findings": 8,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "2b3fe80e120adcafdcf58f8665848f9420c3eaef",
+   "verdict": ""
+  },
+  "hooks/skaas-context/handler.js": {
+   "date": "2026-12-11",
+   "findings": 8,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "a019eb7c5b9956c743a289656e97b5d2b851c41c",
+   "verdict": ""
+  },
+  "hooks/skaas-session-record/handler.js": {
+   "date": "2026-12-11",
+   "findings": 8,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "86d2ac4b0d7007c8e024585f6335a4f97e1dc3c7",
+   "verdict": ""
+  },
+  "index.js": {
+   "date": "2026-12-11",
+   "findings": 2,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "d3499121f984d8bea95c81000a4f1e456e722bcc",
+   "verdict": ""
+  },
+  "plugin.js": {
+   "date": "2026-12-11",
+   "findings": 2,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "560360ecf315460282e318f9605069f4ba4c5a41",
+   "verdict": ""
+  },
+  "scripts/lib.mjs": {
+   "date": "2026-12-11",
+   "findings": 14,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "e4113000dac1a9ebb059dea951fa86e815f2e403",
+   "verdict": ""
+  },
+  "scripts/lint.mjs": {
+   "date": "2026-12-11",
+   "findings": 14,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "8f948bb0c9060f4319639dd96743f072fd89a7f4",
+   "verdict": ""
+  },
+  "scripts/screen.mjs": {
+   "date": "2026-12-11",
+   "findings": 10,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "98e777956531f3d108e7e8a3229eed19df1cd10b",
+   "verdict": ""
+  },
+  "scripts/skaas.mjs": {
+   "date": "2026-12-11",
+   "findings": 2,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "057af884c77cc0028aea22f2068aac67a134d453",
+   "verdict": ""
+  },
+  "test/helpers.mjs": {
+   "date": "2026-12-11",
+   "findings": 14,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "b93d88b2279e8dc2d2d21c76aba4f06c1c202d3a",
+   "verdict": ""
+  },
+  "test/hooks.test.mjs": {
+   "date": "2026-12-11",
+   "findings": 8,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "5e019146251fd6e430f69e7426a43d940f3d87d8",
+   "verdict": ""
+  },
+  "test/lint.test.mjs": {
+   "date": "2026-12-11",
+   "findings": 14,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "ffd5d24a81cfec9a0c8a060606cd310dcba2bba3",
+   "verdict": ""
+  },
+  "test/plugin.test.mjs": {
+   "date": "2026-12-11",
+   "findings": 2,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "018b7ad41a962df4bd6d1774df7287e6f2d677ba",
+   "verdict": ""
+  },
+  "test/screen.test.mjs": {
+   "date": "2026-12-11",
+   "findings": 10,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "9a0f3a2719a1d6b318da9a01b365b6ff5ba8f5eb",
+   "verdict": ""
+  }
+ },
+ "runs": [
+  {
+   "deferred": 0,
+   "finished": "2026-12-11T21:46:51Z",
+   "id": "2026-12-11T19:03:22Z",
+   "mode": "incremental",
+   "passes": {
+    "C1": {
+     "files": 16,
+     "state": "ran"
+    },
+    "C2": {
+     "files": 16,
+     "state": "ran"
+    },
+    "C3": {
+     "files": 16,
+     "state": "ran"
+    },
+    "M1": {
+     "files": 16,
+     "state": "ran"
+    },
+    "M2": {
+     "files": 16,
+     "state": "ran"
+    },
+    "M3": {
+     "files": 0,
+     "state": "ran"
+    },
+    "M4": {
+     "files": 16,
+     "state": "ran"
+    },
+    "M5": {
+     "files": 0,
+     "state": "ran"
+    },
+    "P1": {
+     "files": 16,
+     "state": "ran"
+    },
+    "P2": {
+     "files": 16,
+     "state": "ran"
+    },
+    "S1": {
+     "files": 16,
+     "state": "ran"
+    },
+    "S2": {
+     "files": 16,
+     "state": "ran"
+    },
+    "S3": {
+     "files": 16,
+     "state": "ran"
+    },
+    "S4": {
+     "files": 16,
+     "state": "ran"
+    },
+    "S5": {
+     "files": 16,
+     "state": "ran"
+    },
+    "T1": {
+     "files": 16,
+     "state": "ran"
+    },
+    "T2": {
+     "files": 0,
+     "state": "ran"
+    },
+    "T3": {
+     "files": 0,
+     "state": "ran"
+    },
+    "T4": {
+     "files": 16,
+     "state": "ran"
+    }
+   },
+   "reviewed": 16,
+   "silent_drops": [],
+   "skipped_unchanged": 0,
+   "started": "2026-12-11T19:03:22Z",
+   "status": "CONVERGED"
+  }
+ ],
+ "version": 1
+}

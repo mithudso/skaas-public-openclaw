@@ -1,0 +1,64 @@
+# Security
+
+## Report a problem
+
+Report a vulnerability in private: open https://github.com/mithudso/skaas-public-openclaw/security/advisories/new
+and describe what you found, how to reproduce it and what it affects. Do not open a public issue
+for a vulnerability. For the SKaaS service itself, use https://skaas.io/contact
+
+## What this plugin does on your machine
+
+Read this before you install. A native OpenClaw plugin runs inside the Gateway process.
+
+- **Code that runs in the Gateway:** `index.js`, `plugin.js` and the three files in
+  `hooks/shared/`. The hook pack loads the same three files through `hooks/*/handler.js`. They
+  have no dependency. They start the `skaas` command-line tool as a child process and read its
+  output. They open no network connection and write no file.
+- **The MCP server:** `scripts/skaas.mjs` (with `scripts/lib.mjs`) first runs `skaas --version`
+  and ends that check after three seconds at the latest. Then it starts
+  `skaas mcp-bridge --server all`. The bridge talks to your SKaaS service with your own
+  `skaas login`. The pack holds no token, no organization and no private address. When the tool
+  is missing or too old, the launcher answers the MCP client itself with one tool,
+  `skaas_setup`, that says what is wrong. That answer reads no file and opens no connection.
+- **Which program is started:** the hooks use the path in the setting `skaasPath` or in the
+  variable `SKAAS_PATH`, else `skaas` from the `PATH`, else from the usual install directories
+  (beside `node`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`). The MCP server uses
+  the same search, with the `PATH` and the `env` that OpenClaw gives a server. Only full paths
+  count, also on the `PATH` that the tool itself gets, so a file in a workspace is never
+  started by an empty or relative entry.
+- **What a hook reads:** the prompt hook reads your request, which is why OpenClaw asks you to
+  accept "conversation access: read" at install. It passes at most the first 16,000 characters
+  to the `skaas` tool on your machine. The tool matches them against a local catalog. It sends
+  part of a request to your SKaaS service only if you turned that on yourself
+  (`skaas config show`).
+- **What a hook adds:** the tool's answer goes in front of the prompt inside a `<skaas-context>`
+  block that marks it as reference material, at most 12,000 characters for one answer. With work
+  hooks on, the project context of a session is also added once as a bootstrap record,
+  `SKAAS.md`, in the same block. OpenClaw puts bootstrap records into the system prompt, so the
+  mark is advice to the model and no barrier. Notes of a shared project are written by other
+  people and agents. Treat them as you treat any shared document.
+- **Private sessions:** a session that OpenClaw runs as private (`incognito`) reaches the tool
+  through no hook of this pack: no request, no start, no turn and no end.
+- **Work hooks are off** until you turn them on. With them on, the `skaas` tool can send prompt
+  and session text to your SKaaS service, as your `skaas config` allows. A work hook runs only
+  for a session with a workspace, and in that workspace.
+- **Tokens:** the default connection uses your stored `skaas login` and needs no token. If you
+  use `mcp/hosted.json`, set `SKAAS_TOKEN` in the environment of the Gateway service. Never
+  write a token into `openclaw.json`.
+- **Skills are text.** Some carry helper scripts in Python that an agent may run with `exec`.
+  Read a script before you let an agent run it.
+
+## Checks in this repository
+
+- `npm run lint` fails on a credential in an MCP entry (a header, a variable, an argument or an
+  address) and on a file that depends on another agent harness.
+- `npm run screen` looks for secrets, personal data, and paths and hosts of one person's
+  machine. A finding names the file, the line and the rule, never the text.
+- Before a release the maintainer runs `npm run release:screen`. It also needs the maintainer's
+  own lists of private phrases, which are not in this repository. And it reads what a push
+  sends beside the files, straight from the store of git: every stored version of every file,
+  every commit and tag with its message and names, and every name of a file, a branch or a
+  tag. It reads what the branches, the tags and the index reach. A version that nothing reaches
+  any more is not pushed, and is not read. A private phrase is found as a whole word or phrase,
+  as in SKaaS itself: a name that must be found inside longer words goes into the terms file
+  as a pattern.

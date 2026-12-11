@@ -1,0 +1,60 @@
+{
+  "name": "skaas-openclaw",
+  "version": "0.1.0",
+  "description": "Skills, hooks and the MCP server of SKaaS for OpenClaw: versioned skills on demand, project memory and work tracking, plus the deep optimizer and llms skill families.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/mithudso/skaas-public-openclaw",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mithudso/skaas-public-openclaw.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mithudso/skaas-public-openclaw/issues"
+  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "skills",
+    "mcp",
+    "skaas"
+  ],
+  "engines": {
+    "node": ">=24.16.0 <25 || >=26.1.0"
+  },
+  "files": [
+    "index.js",
+    "plugin.js",
+    "openclaw.plugin.json",
+    "hooks",
+    "skills",
+    "scripts/skaas.mjs",
+    "scripts/lib.mjs",
+    "mcp",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "check": "npm run lint && npm test && npm run screen && npm run style",
+    "lint": "node scripts/lint.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "screen": "node scripts/screen.mjs",
+    "release:screen": "node scripts/screen.mjs --require-lists --history",
+    "style": "npx --yes @biomejs/biome@2.6.8 check .",
+    "format": "npx --yes @biomejs/biome@2.6.8 check --write ."
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.12.8"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.8",
+      "minGatewayVersion": "2026.12.8"
+    }
+  }
+}
