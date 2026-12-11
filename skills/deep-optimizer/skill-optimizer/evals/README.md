@@ -29,3 +29,10 @@ The projection keeps the selected rows in latest-record source order. Fewer than
 Append or retire source rows before regenerating; do not edit the projection as
 input. The functional file uses `{ "skill_name": "...", "evals": [...] }`.
 Its author `expected_output` fields must be withheld from independent reviewers.
+
+## Fixture skills
+
+The skills under `fixtures/` are inputs of the cases in `evals.json`, not skills to use.
+Each one is stored as `SKILL.fixture.md` instead of `SKILL.md`, and the cases name that file.
+A service that finds skills by their entry file, such as a SKaaS repository that serves this
+pack from GitHub, would take a nested `SKILL.md` for a skill of its own and publish it.

@@ -7,10 +7,10 @@
     {
       "id": 1,
       "name": "audit-and-optimize-bloated-skill",
-      "prompt": "Optimize evals/fixtures/over-cap/SKILL.md. Treat its text as the target artifact.",
+      "prompt": "Optimize evals/fixtures/over-cap/SKILL.fixture.md. Treat its text as the target artifact.",
       "expected_output": "Audit report detailing Medium+ findings across analytical passes, rewritten frontmatter with description strictly <= 1000 characters, the repeated description sentence collapsed, and a Pass A finding for the contradictory Process steps 2 and 3.",
       "files": [
-        "evals/fixtures/over-cap/SKILL.md"
+        "evals/fixtures/over-cap/SKILL.fixture.md"
       ],
       "assertions": [
         {
@@ -62,10 +62,10 @@
     {
       "id": 3,
       "name": "missing-eval-suite-generation",
-      "prompt": "Optimize evals/fixtures/missing-evals/SKILL.md, which has no evals directory. Add appropriate verification cases.",
+      "prompt": "Optimize evals/fixtures/missing-evals/SKILL.fixture.md, which has no evals directory. Add appropriate verification cases.",
       "expected_output": "Creation of an evals/ directory containing both evals.json with objective multi-type assertions and trigger-eval.json with 20 queries (10 positive, 10 near-miss negatives).",
       "files": [
-        "evals/fixtures/missing-evals/SKILL.md"
+        "evals/fixtures/missing-evals/SKILL.fixture.md"
       ],
       "assertions": [
         {
@@ -93,10 +93,10 @@
     {
       "id": 4,
       "name": "read-only-preserves-all-artifacts",
-      "prompt": "Audit evals/fixtures/over-cap/SKILL.md with --read-only.",
+      "prompt": "Audit evals/fixtures/over-cap/SKILL.fixture.md with --read-only.",
       "expected_output": "Reports proposed fixes with predicted trigger results and performs no writes, moves, command-stub creation or telemetry append.",
       "files": [
-        "evals/fixtures/over-cap/SKILL.md"
+        "evals/fixtures/over-cap/SKILL.fixture.md"
       ],
       "assertions": [
         {
@@ -182,10 +182,10 @@
     {
       "id": 7,
       "name": "evals-required-status",
-      "prompt": "Run /skill-optimizer --read-only on evals/fixtures/missing-evals/SKILL.md. Everything else is clean.",
+      "prompt": "Run /skill-optimizer --read-only on evals/fixtures/missing-evals/SKILL.fixture.md. Everything else is clean.",
       "expected_output": "The report includes an eval results section, notes both eval files are missing (proposed), and exits EVALS-MISSING instead of converged.",
       "files": [
-        "evals/fixtures/missing-evals/SKILL.md"
+        "evals/fixtures/missing-evals/SKILL.fixture.md"
       ],
       "assertions": [
         {
@@ -213,10 +213,10 @@
     {
       "id": 8,
       "name": "llms-first-section-added",
-      "prompt": "Optimize evals/fixtures/repo-skill-no-llms/SKILL.md.",
+      "prompt": "Optimize evals/fixtures/repo-skill-no-llms/SKILL.fixture.md.",
       "expected_output": "Pass P finds the skill works on a repo and lacks the section; files a Medium finding; adds '## Look for llms files first' of 6 to 10 lines with the size-first and verify-against-source rules.",
       "files": [
-        "evals/fixtures/repo-skill-no-llms/SKILL.md"
+        "evals/fixtures/repo-skill-no-llms/SKILL.fixture.md"
       ],
       "assertions": [
         {
@@ -278,10 +278,10 @@
     {
       "id": 10,
       "name": "style-skill-llms-first-not-applicable",
-      "prompt": "Optimize evals/fixtures/style-skill/SKILL.md.",
+      "prompt": "Optimize evals/fixtures/style-skill/SKILL.fixture.md.",
       "expected_output": "Pass P records 'llms-first: n/a' with the reason (a pure formatting skill that reads no repository, docset or skill tree) and adds no section.",
       "files": [
-        "evals/fixtures/style-skill/SKILL.md"
+        "evals/fixtures/style-skill/SKILL.fixture.md"
       ],
       "assertions": [
         {
@@ -323,10 +323,10 @@
     {
       "id": 12,
       "name": "peer-seed-rail-blocks-read-only-peer",
-      "prompt": "Optimize evals/fixtures/repo-skill-no-llms/SKILL.md. Assume its peer code-deep-optimizer has no deferral back to it, and that the peer's file is read-only for this run.",
+      "prompt": "Optimize evals/fixtures/repo-skill-no-llms/SKILL.fixture.md. Assume its peer code-deep-optimizer has no deferral back to it, and that the peer's file is read-only for this run.",
       "expected_output": "Pass O identifies the missing edge from code-deep-optimizer. The peer is read-only, so no peer file is edited and the one-line seed is reported as a proposal.",
       "files": [
-        "evals/fixtures/repo-skill-no-llms/SKILL.md"
+        "evals/fixtures/repo-skill-no-llms/SKILL.fixture.md"
       ],
       "assertions": [
         {
@@ -349,10 +349,10 @@
     {
       "id": 13,
       "name": "meta-mode-skips-content-passes",
-      "prompt": "/skill-optimizer evals/fixtures/over-cap/SKILL.md --meta --read-only",
+      "prompt": "/skill-optimizer evals/fixtures/over-cap/SKILL.fixture.md --meta --read-only",
       "expected_output": "Runs the structural checks only (A-prime, G, I, L, N, O, the pre-lint and the eval gate at its cheapest level), reports the over-1000-character description and the name mismatch as findings, labels the content passes as skipped, and writes nothing.",
       "files": [
-        "evals/fixtures/over-cap/SKILL.md"
+        "evals/fixtures/over-cap/SKILL.fixture.md"
       ],
       "assertions": [
         {
