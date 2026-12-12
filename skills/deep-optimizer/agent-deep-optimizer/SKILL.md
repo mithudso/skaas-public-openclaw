@@ -307,5 +307,5 @@ with the failed criterion and the remaining work.
 
 This guide names skills and tools that this pack does not ship. Each one is optional. When it is not installed, do that part of the work yourself with the tools you have, or tell the person that it is out of scope. Do not stop because it is missing.
 
-- Skills: `agent-asset-parity-auditor`, `ai-agents-orchestration`, `ai-mcp-sdk-prompting`, `cfe`, `concept-family-explorer`, `convergence-loop-runner`, `deep-eval-optimizer`, `deep-research`, `deep-strategy-optimizer`, `dr`, `misc-catch-all`, `prompt-helper-optimizer`, `skill-tree-architect`.
+- Skills: `agent-asset-parity-auditor`, `ai-agents-orchestration`, `ai-mcp-sdk-prompting`, `concept-family-explorer`, `convergence-loop-runner`, `deep-eval-optimizer`, `deep-research`, `deep-strategy-optimizer`, `misc-catch-all`, `prompt-helper-optimizer`, `skill-tree-architect`.
 - Tool: `global-ai-hub` (the Global AI Hub of https://github.com/mithudso/llms-explorer: a local index of skills, documents and llms files).

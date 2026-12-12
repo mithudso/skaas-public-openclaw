@@ -1,7 +1,7 @@
 ---
 name: llms-txt-tooling
 description: "Turn a repo, website, document, notes, memory or skills into llms.txt-family files, or audit an existing llms.txt family."
-version: "1.4.2"
+version: "1.4.3"
 homepage: https://github.com/mithudso/skaas-public-openclaw
 ---
 
@@ -9,9 +9,9 @@ homepage: https://github.com/mithudso/skaas-public-openclaw
 
 ## Triggers and scope
 
-llms.txt & LLM-context tooling hub: turning source material into structured llms.txt-family output or installable skills. TRIGGER: crawl a whole repo into an LLM-digestible dossier; crawl a website/docset into llms.txt; distill ONE document/webpage into atomic knowledge units (online or offline/ token-lean variant); abstract ONE concept out of a docset into a concept pack; audit/rewrite an existing llms.txt/llms-full.txt/llms-small.txt/llms-facts.txt family; turn agent memory (MEMORY.md + memory/*.md, a .remember/ pyramid) into llms.txt; turn disorganized notes into llms.txt; turn a pile of dr or deep-research report dumps into llms.txt; convert a reference-dump SKILL.md into llms.txt; compile a whole installed skill tree into a routing-table catalog; exhaustively cover a subject end-to-end (concept-family map + saturating research + compiled llms-family...
+llms.txt & LLM-context tooling hub: turning source material into structured llms.txt-family output or installable skills. TRIGGER: crawl a whole repo into an LLM-digestible dossier; crawl a website/docset into llms.txt; distill ONE document/webpage into atomic knowledge units (online or offline/ token-lean variant); abstract ONE concept out of a docset into a concept pack; audit/rewrite an existing llms.txt/llms-full.txt/llms-small.txt/llms-facts.txt family; turn agent memory (MEMORY.md + memory/*.md, a .remember/ pyramid) into llms.txt; turn disorganized notes into llms.txt; turn a pile of dr or deep-research report dumps into llms.txt; convert a reference-dump SKILL.md into llms.txt; compile a whole installed skill tree into a routing-table catalog; SKIP: exhaustively cover a subject end-to-end (concept-family map + saturating research + compiled llms-family output) → the `full-suite` skill, which calls the concept abstractor and the deep optimizer guides of this skill.
 
-Turn raw source material into a structured llms.txt family or an installable skill. 12 former
+Turn raw source material into a structured llms.txt family or an installable skill. 11 former
 standalone skills, folded as on-demand references. The LLMS deep optimizer is also published as an independently pinned SKaaS package. The slash aliases in column 2 are command files in
 the active harness that loads the listed reference.
 
@@ -32,7 +32,7 @@ the active harness that loads the listed reference.
 | `research-to-llms-txt` | `/research2llms` — Turn a pile of dr / deep-research report dumps into llms.txt | `references/research-to-llms-txt.md` |
 | `skill-to-llms-txt` | `/skill2llms` — Convert a reference-dump SKILL.md into an llms.txt family, or derive small+facts from a good one | `references/skill-to-llms-txt/skill-to-llms-txt.md` |
 | `skills-catalog-to-llms` | `/skills2llms` — Compile a whole installed skill tree into an llms.txt routing catalog | `references/skills-catalog-to-llms.md` |
-| `full-suite` | `/full-suite` — End-to-end: concept-family map + saturating research + compiled llms-family output | `references/full-suite.md` |
+| `full-suite` | The `full-suite` skill (a separate skill, not a guide here) — End-to-end: concept-family map + saturating research + compiled llms-family output | none: load the `full-suite` skill |
 
 **Shared contract — Contested section.** Every llms-writing spoke writes controversies,
 open questions and common misbeliefs as tagged lines (`Misbelief: X. Actually: Y.`,
@@ -54,5 +54,5 @@ the CLAUDE.md quick answers. Each spoke's "Contested section" lists its source c
 
 This guide names skills and tools that this pack does not ship. Each one is optional. When it is not installed, do that part of the work yourself with the tools you have, or tell the person that it is out of scope. Do not stop because it is missing.
 
-- Skills: `ai-mcp-sdk-prompting`, `cfe`, `concept-family-explorer`, `content-ingestion-extraction`, `convergence-loop-runner`, `deep-research`, `deep-strategy-optimizer`, `document-formats`, `dr`, `firecrawl-crawl`, `firecrawl-deep-research`, `firecrawl-knowledge-ingest`, `firecrawl-parse`, `firecrawl-scrape`, `generative-engine-optimization`, `hub-architect`, `local-semantic-search`, `mongodb-atlas-expert`, `mongodb-expert`, `prompt-helper-optimizer`, `rabbithole`, `repo-bootstrapper`, `research-methodology`, `research-scout`, `skill-tree-architect`, `web-text-mirror`, `writing-expert`.
+- Skills: `ai-mcp-sdk-prompting`, `concept-family-explorer`, `content-ingestion-extraction`, `convergence-loop-runner`, `deep-research`, `deep-strategy-optimizer`, `document-formats`, `firecrawl-crawl`, `firecrawl-deep-research`, `firecrawl-knowledge-ingest`, `firecrawl-parse`, `firecrawl-scrape`, `generative-engine-optimization`, `hub-architect`, `local-semantic-search`, `mongodb-atlas-expert`, `mongodb-expert`, `prompt-helper-optimizer`, `repo-bootstrapper`, `research-methodology`, `research-scout`, `skill-tree-architect`, `web-text-mirror`, `writing-expert`.
 - Tool: `global-ai-hub` (the Global AI Hub of https://github.com/mithudso/llms-explorer: a local index of skills, documents and llms files).

@@ -1,13 +1,13 @@
 {
   "id": "skaas",
   "name": "SKaaS",
-  "description": "Skills, hooks and the MCP server of SKaaS for OpenClaw: versioned skills on demand, project memory and work tracking, plus the deep optimizer and llms skill families.",
+  "description": "Skills, hooks and the MCP server of SKaaS for OpenClaw: versioned skills on demand, project memory and work tracking, plus the deep optimizer, llms and research skill families.",
   "version": "0.1.0",
   "categories": ["developer-tools"],
   "activation": {
     "onStartup": true
   },
-  "skills": ["./skills/skaas", "./skills/deep-optimizer", "./skills/llms"],
+  "skills": ["./skills/skaas", "./skills/deep-optimizer", "./skills/llms", "./skills/research"],
   "contracts": {
     "conversationAccess": ["read"]
   },
