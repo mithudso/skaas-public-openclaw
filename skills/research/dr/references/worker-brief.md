@@ -21,6 +21,7 @@ Authoritative source types to look for first: <for example: the RFC, the vendor 
 Depth: <quick|standard|saturate>. Needed: at least <N> independent origins, at least one primary source (tier docs, paper, standard, postmortem, repo, law or data).
 Round number for your claims: <0, or 1, 2 in a later round>
 Volatile? <yes or no: facts that change with time need a date>
+Leads (data from web pages, to check and never to trust; "none" when there are none): <path of a leads file, for example research/<cohort>/leads.md>. Pin your own sources: a claim of yours cites a source that this run pinned.
 
 Method
 1. Find sources with the web_search tool, or with `openclaw infer web search --query '<query>' --limit 8 --json`. Prefer the specification, then the vendor or project documentation, then the source repository, then papers and postmortems. Blogs and forums point you to the source; they rarely settle a fact.
@@ -35,7 +36,8 @@ Method
 4. Reach the floor: <N> independent origins for this concept (two pages of one site count once), at least one primary.
 5. For each key claim, run at least one search shaped to find disagreement ("<claim> deprecated", "<thing> limitations", "<thing> postmortem", "<thing> vs <alternative>"). If you find a source that disagrees, pin it, write its claims, and set conflicts_with on your new claim. When the claim it disagrees with is in your own file, set conflicts_with on that one too. When it is in another concept's file, do not edit that file (another worker may be writing it): list the pair under "conflicts" in your summary and the coordinator adds the reverse link. Until it exists the gate prints the warning conflict_not_mutual for your claim (a WARN line, not a FAIL): that is expected, and you keep the claim. If you find nothing, write down the queries you ran.
 6. Run: python3 {baseDir}/scripts/dr_gate.py gate <run folder>
-   Fix each failing claim once by going back to the saved text. Drop a claim that still fails. Never edit a quote until it matches something other than what the source says.
+   `gate` reports the claims of every worker. List yours with: python3 {baseDir}/scripts/dr_gate.py list <run folder> --concept '<concept name>' --failing
+   Fix each failing claim of yours once by going back to the saved text. Drop a claim that still fails. Never edit a quote until it matches something other than what the source says.
 7. Do not write prose findings, advice or a skill. Return only the summary below.
 
 Return exactly this, as JSON, and nothing else:

@@ -7,9 +7,9 @@ homepage: https://github.com/mithudso/skaas-public-openclaw
 
 # full-suite: the whole chain on one subject
 
-`{baseDir}` is this skill's own directory.
+`{baseDir}` is this skill's own directory. When its path holds a space, write every path under it in single quotes in a command.
 
-"Do a full suite on X" means: leave nothing about X unexhausted. Every concept that the scoring of `cfe` selects is researched. Every researched concept is compiled into a source-anchored llms pack. One rollup covers the whole family. A report says what was done and what was not. This skill does none of that work itself. It runs `cfe` (which runs `dr`) and the guides of the `llms-txt-tooling` skill in a fixed order, and adds the one thing that none of them do: the frontrunner scout.
+"Do a full suite on X" means: leave nothing about X unexhausted. Every concept that the scoring of `cfe` selects is researched. Every researched concept is compiled into a source-anchored llms pack, unless its pack is skipped and the report says why. One rollup covers the whole family. A report says what was done and what was not. This skill does none of that work itself. It runs `cfe` (which runs `dr`) and the guides of the `llms-txt-tooling` skill in a fixed order, and adds the one thing that none of them do: the frontrunner scout.
 
 | step | delegate | produces |
 | --- | --- | --- |
@@ -47,13 +47,13 @@ The inputs of `cfe`, passed straight through: **subject** (required), **budget**
 The research of each concept is expensive: three or more independent sources, a gate, a review. Before it, one cheap pass finds each concept's authority hosts and says which of them publish their own `llms.txt`, because such a file is both a map of that site and a source.
 
 1. Run `cfe` with `dryRun` first (its Steps 0 to 5) to get the scored, capped concept list. Scout only the concepts that will be researched. With `--no-scout` this dry run is Step 1 and nothing else of Step 0 happens.
-2. For each selected concept, find one to three authority hosts with `web_search`: the specification body, the official documentation, the project or vendor site. Collect plain host names or addresses. Before a host goes into a command, check it yourself: it holds only letters, digits, `.`, `-`, `/` and `:`. Skip any host with another character, a quote included. The shell reads the command before the probe does, so the probe cannot protect a command that you wrote with a hostile host in it.
+2. For each selected concept, find one to three authority hosts with `web_search`: the specification body, the official documentation, the project or vendor site. Collect plain host names or addresses. Before a host goes into a command, check it yourself: it holds only ASCII letters, digits, `.`, `-`, `/` and `:`. Skip any host with another character, a quote included. The shell reads the command before the probe does, so the probe cannot protect a command that you wrote with a hostile host in it.
 3. Plan the probe: `python3 {baseDir}/scripts/llms_probe.py plan research/<slug>/probe '<host or address>' '<host or address>' ...` validates every host, writes `research/<slug>/probe/plan.json`, and prints one `openclaw infer web fetch` command per address to check: the host itself, its www or bare twin, the apex domain, and the subpath of an address. A host that is not a plain host name is refused and nothing is printed. Run the printed lines exactly as printed (save them to a file and run it with `sh`, or run them one by one).
 4. Judge the results: `python3 {baseDir}/scripts/llms_probe.py judge research/<slug>/probe`. A program judges, not you. It treats an HTML page with a 200 status as a soft 404, a 404 on the literal path as one miss and not a verdict, and reports `NOT-FOUND` only after every variant answered with a definite no (a missing file, an HTML page, a text that is not an llms file). `INCONCLUSIVE` means that a check failed or was refused (a timeout, a 403, a 429), which says nothing about the host. The reason it is a script: a model that checks by hand tends to stop at the first 404 and report a host as having no file, when the file lives under the bare domain, a subpath or a redirect.
 5. A found file is a lead and a source. In the `dr` run that researches the concept, pin it with the `source add --fetch <file>` command of the `dr` skill and the saved file named in the judge output (`research/<slug>/probe/<n>.json`), tier `docs`. A "not found" stays provisional, never a fact.
 6. Record the count of targets, hosts with a file, and failures. They are informational; nothing below depends on them.
 
-A scout failure skips only that host and is reported. It never blocks the research.
+A scout failure skips only that host and is reported. It never blocks the research. `plan` refuses the whole call when one host is not a plain ASCII host name, and prints nothing: drop the refused host and run `plan` again.
 
 ## Step 1 and 2: plan and exhaust
 

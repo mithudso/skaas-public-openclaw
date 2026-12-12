@@ -571,6 +571,19 @@ class RunFolder(Base):
         self.assertEqual(code, 2)
         self.assertIn("nothing was dropped", err)
 
+    def test_a_concept_with_only_an_adjacent_claim_is_still_waiting_for_a_claim_of_its_own(self):
+        self.init(concepts="Handshake,Windowing")
+        source_id = self.add_source(body=BIG_PAGE, url=BIG_URL)
+        rows = [
+            {"id": f"handshake-{n:03d}", "concept": "Handshake", "statement": f"Item {n:03d} has a fact.", "source_id": source_id, "url": BIG_URL, "quote": LINES[n - 1], "round": 0}
+            for n in range(1, 11)
+        ]
+        rows.append({"id": "windowing-001", "concept": "Windowing", "statement": "A neighbor fact.", "source_id": source_id, "url": BIG_URL, "quote": LINES[50], "round": 0, "scope": "adjacent"})
+        self.write_claims(rows)
+        out = json.loads(run(["rounds", self.run_dir, "--json", "--through", "2"])[1])
+        self.assertEqual(out["unresearched_concepts"], ["Windowing"])
+        self.assertEqual(out["verdict"], "CONTINUE")
+
     def test_a_dropped_concept_no_longer_blocks_saturation(self):
         self.init(concepts="Handshake,Windowing")
         source_id = self.add_source(body=BIG_PAGE, url=BIG_URL)

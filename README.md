@@ -185,7 +185,7 @@ Each optimizer audits one kind of artifact in passes, fixes every finding of med
 | [`cfe`](skills/research/cfe/SKILL.md)               | Concept family explorer: map a subject into five neighborhoods, score the gaps, and research the best ones until the map saturates. |
 | [`full-suite`](skills/research/full-suite/SKILL.md) | Run the whole chain on a subject: scout llms.txt hosts, plan, research, build llms packs and a rollup, and report.                  |
 
-`dr` and `rabbithole` share one evidence rule, and `cfe` and `full-suite` run their research through `dr`. A page is fetched with OpenClaw's own `openclaw infer web fetch`, and a script saves it and hashes it, so a quote is checked against the exact saved text and not against what a model remembers. The same script checks the numbers. A reviewer who has seen nothing else judges whether each passage says what its claim says, and whether each paragraph, list item and table row of the final text says no more than the claims it cites and leaves no fact uncited (headings, front matter and code blocks are not read as claims). A finished run records who reviewed what, and says so when it finished below the floor of independent sources. Conflicts between sources stay as two claims. The scripts use only the Python standard library, make no network request, and have tests that run for every push. The research skills write under `research/` and `skills/` in the workspace of the agent, and they send the topic and the search queries to the search and fetch providers that OpenClaw is configured with. Their commands assume a POSIX shell and `python3` (3.9 or later); they have not been run on Windows. [SECURITY.md](SECURITY.md) says more.
+`dr` and `rabbithole` share one evidence rule, and `cfe` and `full-suite` run their research through `dr`. A page is fetched with OpenClaw's own `openclaw infer web fetch`, and a script saves it and hashes it, so a quote is checked against the exact saved text and not against what a model remembers. The same script checks the numbers. A reviewer who has seen nothing else judges whether each passage says what its claim says, and whether each paragraph, list item and table row that `prose` prints says no more than the claims it cites and leaves no fact uncited. What the scripts read is the Markdown that you name: a skill's description and other front matter, its headings, its code blocks, JSON files and a hub's own `SKILL.md` are not read, so a fact that stands only there is not checked. A finished run records who reviewed what, and says so when it finished below the floor of independent sources. Conflicts between sources stay as two claims. The scripts use only the Python standard library, make no network request, and have tests that run for every push. The research skills write under `research/` and `skills/` in the workspace of the agent, and they send the topic and the search queries to the search and fetch providers that OpenClaw is configured with. Their commands assume a POSIX shell and `python3` (3.9 or later); they have not been run on Windows. [SECURITY.md](SECURITY.md) says more.
 
 To turn a family off, disable its skills in `skills.entries` of `openclaw.json`, or allow only the skills an agent needs in that agent's skill list.
 
@@ -220,12 +220,13 @@ Checked on 2026-12-11 (the first 30 skills, the hooks and the MCP server) and on
 ```bash
 npm run lint     # OpenClaw's formats, foreign dependencies, prompt cost
 npm test         # tests of the lint, the screen, the hooks and the launcher
+npm run test:python  # the tests of the skills' helper scripts
 npm run screen   # secrets, personal data, private phrases
 npm run style    # code style, with Biome through npx
-npm run check    # the four above, one after the other
+npm run check    # the five above, one after the other
 ```
 
-Nothing here has a dependency, so there is no install step. The same four commands run for every push and pull request ([.github/workflows/check.yml](https://github.com/mithudso/skaas-public-openclaw/blob/main/.github/workflows/check.yml)). [AGENTS.md](https://github.com/mithudso/skaas-public-openclaw/blob/main/AGENTS.md) holds the rules for a coding agent that changes this repository.
+Nothing here has a dependency, so there is no install step. The same five commands run for every push and pull request ([.github/workflows/check.yml](https://github.com/mithudso/skaas-public-openclaw/blob/main/.github/workflows/check.yml)). [AGENTS.md](https://github.com/mithudso/skaas-public-openclaw/blob/main/AGENTS.md) holds the rules for a coding agent that changes this repository.
 
 ## Licence
 

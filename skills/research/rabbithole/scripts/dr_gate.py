@@ -1385,7 +1385,7 @@ def cmd_rounds(args) -> int:
                 "new_child_concepts": 0 if args.ignore_concepts else len(children_by_round.get(number, set())),
             }
         )
-    researched = {slugify(entry["concept"]) for entry in passing}
+    researched = {slugify(entry["concept"]) for entry in passing if entry["scope"] == "in"}  # an adjacent claim is no claim of the concept
     waiting = [item["name"] for item in manifest.get("concepts", []) if item["slug"] not in researched]
     failing = sum(1 for entry in report["claims"] if not entry["ok"])
     tail = rows[-args.consecutive :] if len(rows) > args.consecutive else []

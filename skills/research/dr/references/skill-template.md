@@ -20,7 +20,7 @@ version: "1.0.0"
 
 - One line. No quotation marks, apostrophes, ampersands or angle brackets inside the description: OpenClaw escapes them in the system prompt and each one costs several characters. The description is the only part of a skill that is always in the prompt, so it carries the cost of the whole skill on every turn.
 - Shape: `<What it covers>. Use when <the situations that call for it>. Skip for <the neighbor that is not it>.` Name the user's own words for the task, not the skill's internal terms.
-- Other keys only if OpenClaw reads them: `homepage`, `license`, `user-invocable`, `disable-model-invocation`, `metadata`. No keys of another harness.
+- Other keys only if OpenClaw reads them: `homepage`, `license`, `version`, `user-invocable`, `disable-model-invocation`, `metadata`. No keys of another harness.
 
 ## Body
 
@@ -34,7 +34,7 @@ Order it by what the reader will do, not by source.
 6. **As of**: the date of the volatile facts, and what to recheck.
 7. **Sources**: a pointer to the file `references/claims.md` of the new skill (written with the new skill's own base directory placeholder), which holds each claim's exact quote and address.
 
-Keep `SKILL.md` short, around 150 lines. Put the depth of each concept in `references/<concept-slug>.md` and have `SKILL.md` name the file in the sentence that needs it, with `{baseDir}/references/<file>.md`. `render` reads every file you write: each paragraph, list item and table row must cite a real claim for what it asserts about the world. It does not read headings, front matter or code blocks as claims, so state no fact there (an id in them must still be a real one).
+Keep `SKILL.md` short, around 150 lines. Put the depth of each concept in `references/<concept-slug>.md` and have `SKILL.md` name the file in the sentence that needs it, with `{baseDir}/references/<file>.md`. `render` reads the Markdown files that you name, or that a folder you name holds. It checks the claim ids that they cite, the conflicts, the code fences and the draft markers, and it warns about a paragraph that states a number and cites no claim. It cannot see a fact that cites nothing and holds no number: the blind prose check (`prose`) is what looks for one. It does not read the description and the other front matter, headings, code blocks, JSON files such as `evals/*.json`, or the hub's own `SKILL.md`, so state no fact there (an id in them must still be a real one).
 
 Write for the model that will read it later: short sentences, imperatives for procedures, the exact names of commands, flags and fields. State a fact once.
 

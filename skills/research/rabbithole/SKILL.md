@@ -7,7 +7,7 @@ homepage: https://github.com/mithudso/skaas-public-openclaw
 
 # rabbithole: exhaust one concept
 
-`{baseDir}` is this skill's own directory.
+`{baseDir}` is this skill's own directory. When its path holds a space, write every path under it in single quotes in a command.
 
 Take one named concept and go inward: its mechanism, parts, limits, failure modes, exceptions, history, primary sources and the places where experts disagree. Do it in repeated passes, and stop when two passes in a row add almost nothing new, which a script measures. The breadth counterpart is `cfe` (what is missing around a subject). One ordinary research pass is `dr`.
 

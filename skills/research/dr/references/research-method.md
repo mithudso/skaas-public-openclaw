@@ -75,7 +75,7 @@ At `saturate`, after the first round:
 
 ## Hub placement
 
-If the user names an existing skill as the home for the result, do not create a new skill. Write the facts as `references/<slug>.md` inside that skill, add one routing row to it, and run `render` over the new file with `--appendix references/<slug>-claims.md` (when `render` or `prose` read a folder they skip a file that has exactly the shape that `--appendix` writes, whatever its name; a hub that holds the files of other runs is checked by naming only the files of this run). Say that you changed an existing skill and show the row you added. With `init --hub '<name>'` the hub is recorded in the manifest; it need not exist yet, and the first run that writes into it creates its `SKILL.md` with a routing table.
+If the user names an existing skill as the home for the result, do not create a new skill. Write the facts as `references/<slug>.md` inside that skill, add one routing row to it, and run `render` over the new file with `--appendix references/<slug>-claims.md` (when `render` or `prose` read a folder they skip an appendix only while its hash is on record in this run's manifest, whatever its name; a hub that holds the files of other runs is checked by naming only the files of this run). Say that you changed an existing skill and show the row you added. With `init --hub '<name>'` the hub is recorded in the manifest; it need not exist yet, and the first run that writes into it creates its `SKILL.md` with a routing table.
 
 ## Report
 
