@@ -54,7 +54,7 @@ Everything researched goes through the `dr` skill and its evidence rules: source
 | `check <scores>` | verifies scores, decisions, reasons and order |
 | `queue <scores> [--cohort-size N] [--json]` | the research queue in cohorts, and the skips with their rule |
 | `coverage <INDEX.md> [--today D] [--stale-days N]` | tags finished runs HAVE or STALE and unfinished ones GAP |
-| `lock <run> --holder H` and `unlock <run> --holder H` | the run lock, with takeover of a lock older than two hours |
+| `lock <run> --holder H [--renew]` and `unlock <run> --holder H` | the run lock (a label unique to the session is required), renewed with `--renew`, with takeover of a lock older than two hours |
 
 If `python3` is not available, scores cannot be checked. Say so and stop with `BLOCKED`: do not compute the scores by hand.
 

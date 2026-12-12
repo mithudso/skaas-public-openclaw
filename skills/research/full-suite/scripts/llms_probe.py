@@ -37,9 +37,15 @@ PATH_RE = re.compile(r"^(?:/[A-Za-z0-9._~-]+){0,6}/?$")
 OUT_RE = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 WRAP_START_RE = re.compile(r'<<<EXTERNAL_UNTRUSTED_CONTENT id="([0-9a-f]{8,64})">>>\nSource: [^\n]*\n---\n')
 MULTIPART_SUFFIXES = {
-    "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "edu.au", "co.jp",
-    "co.nz", "com.br", "com.cn", "co.in", "co.kr", "com.mx", "com.tr", "co.za",
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "edu.au", "gov.au", "asn.au", "id.au",
+    "co.jp", "or.jp", "ne.jp", "ac.jp", "go.jp", "co.nz", "ac.nz", "org.nz", "govt.nz", "com.br", "com.cn",
+    "org.cn", "net.cn", "edu.cn", "gov.cn", "co.in", "ac.in", "gov.in", "org.in", "net.in", "nic.in", "co.kr",
+    "com.mx", "com.tr", "co.za", "com.sg", "edu.sg", "org.sg", "gov.sg", "net.sg", "com.hk", "org.hk",
+    "edu.hk", "com.tw", "org.tw", "edu.tw", "co.id", "ac.id", "co.il", "org.il", "ac.il", "co.th", "ac.th",
+    "com.my", "edu.my", "com.ph", "com.ar", "com.co", "com.pe", "com.ua", "co.ke", "com.ng", "com.eg",
+    "com.sa", "com.vn",
 }
+MAX_BODY_CHARS = 1_000_000
 SHARED_HOSTS = {"github.io", "gitlab.io", "readthedocs.io", "netlify.app", "vercel.app", "pages.dev", "blogspot.com", "herokuapp.com"}
 
 
@@ -56,9 +62,13 @@ def split_target(target: str) -> tuple[str, str]:
     try:
         parts = urlsplit(text if "://" in text else "https://" + text)
         port = parts.port
-        host = (parts.hostname or "").lower().rstrip(".")
+        raw_host = parts.hostname or ""
     except ValueError as error:
         raise UsageError(f"{target!r} is not an address: {error}") from error
+    if not parts.netloc.isascii():
+        # Checked on the address as it was written: urlsplit makes the host lower case, and the Kelvin sign (U+212A) becomes an ASCII k.
+        raise UsageError(f"{target!r} has a host that is not a plain ASCII host name (use the punycode form of a non-ASCII name)")
+    host = raw_host.lower().rstrip(".")
     if parts.scheme not in ("http", "https") or parts.username or parts.password or port or parts.query or parts.fragment:
         raise UsageError(f"{target!r} is not a plain host name or an http(s) address without credentials, port, query or fragment")
     if not HOST_RE.match(host) or not re.search(r"[a-z]", host.rsplit(".", 1)[-1]):
@@ -139,25 +149,52 @@ def _is_json(text: str) -> bool:
         return False
     try:
         return isinstance(json.loads(text), (dict, list))
+    except (ValueError, RecursionError):
+        return False
+
+
+def _safe(text, limit: int = 200) -> str:
+    """Text that comes from a page or from another program, as printable ASCII for a terminal."""
+    return "".join(char if " " <= char <= "~" else "?" for char in str(text))[:limit]
+
+
+def _same_address(first: str, second: str) -> bool:
+    def norm(address: str) -> str:
+        parts = urlsplit(address.strip())
+        return f"{parts.scheme.lower()}://{parts.netloc.lower()}{parts.path.rstrip('/')}?{parts.query}"
+
+    try:
+        return norm(first) == norm(second)
     except ValueError:
         return False
 
 
-def classify(document) -> dict:
-    """What one saved fetch result says: FOUND, NOT-LLMS, SOFT-404, MISSING, UNREACHABLE or ERROR."""
+_LINK = re.compile(r"\[[^\[\]\n]{1,300}\]\([^)\s]{1,1000}\)")
+
+
+def classify(document, expected_url: str | None = None) -> dict:
+    """What one saved fetch result says: FOUND, NOT-LLMS, SOFT-404, MISSING, UNREACHABLE or ERROR.
+
+    When expected_url is given, the result must be the result for that address."""
     if not isinstance(document, dict) or document.get("ok") is not True:
         return {"class": "ERROR", "why": "the fetch did not succeed"}
     outputs = document.get("outputs")
     result = outputs[0].get("result") if isinstance(outputs, list) and outputs and isinstance(outputs[0], dict) else None
     if not isinstance(result, dict):
         return {"class": "ERROR", "why": "no result in the fetch output"}
+    if expected_url is not None and isinstance(result.get("url"), str) and not _same_address(result["url"], expected_url):
+        return {"class": "ERROR", "why": "the saved result is for another address than the plan names (a plan was made again into this folder?)"}
     status = result.get("status")
-    final = str(result.get("finalUrl") or result.get("url") or "")
+    final = _safe(result.get("finalUrl") or result.get("url") or "")
     if status in (404, 410):
         return {"class": "MISSING", "status": status, "final": final}
     if status != 200:
         return {"class": "UNREACHABLE", "status": status, "final": final}
-    body = unwrap(result.get("text") or "") if isinstance(result.get("text"), str) else ""
+    if not isinstance(result.get("text"), str):
+        return {"class": "ERROR", "why": "the result holds no text"}
+    body = unwrap(result["text"]).lstrip("\ufeff")
+    truncated = bool(result.get("truncated")) or len(body) > MAX_BODY_CHARS
+    body = body[:MAX_BODY_CHARS]
     stripped = body.lstrip().lower()
     kind = str(result.get("contentType") or "").lower()
     if "html" in kind or stripped.startswith(("<!doctype", "<html", "<head", "<body")):
@@ -166,7 +203,7 @@ def classify(document) -> dict:
         return {"class": "SOFT-404", "status": 200, "final": final, "why": "an empty body"}
     lines = [line for line in body.splitlines() if line.strip()]
     has_h1 = bool(lines) and lines[0].startswith("# ")
-    links = len(re.findall(r"\[[^\]\n]+\]\([^)\s]+\)", body))
+    links = len(_LINK.findall(body))
     if _is_json(body) or not (has_h1 and links >= 1 or links >= 3):
         return {"class": "NOT-LLMS", "status": 200, "final": final, "why": "text that is not an llms file: no title with a link, and fewer than three links"}
     return {
@@ -176,7 +213,7 @@ def classify(document) -> dict:
         "shape": "conformant" if has_h1 and links else "loose",
         "chars": len(body),
         "links": links,
-        "partial": bool(result.get("truncated")),
+        "partial": truncated,
     }
 
 
@@ -198,14 +235,14 @@ def cmd_judge(args) -> int:
             document = json.loads(saved.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             document = None
-        verdict = classify(document)
+        verdict = classify(document, entry["url"])
         if verdict["class"] == "ERROR":
             try:
-                note = (out / f"{entry['n']}.err").read_text(encoding="utf-8").strip().splitlines()[:1]
-            except (OSError, ValueError):
+                note = (out / f"{entry['n']}.err").read_text(encoding="utf-8", errors="replace").strip().splitlines()[:1]
+            except OSError:
                 note = []
             if note:
-                verdict["why"] = f"{verdict['why']}: {note[0][:120]}"
+                verdict["why"] = f"{verdict['why']}: {_safe(note[0], 120)}"
         by_target.setdefault(entry["target"], []).append({"url": entry["url"], "file": str(saved), **verdict})
     report = []
     for target, rows in by_target.items():

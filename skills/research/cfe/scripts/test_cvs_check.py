@@ -161,6 +161,24 @@ class ApplyAndCheck(Base):
         run(["apply", path])
         self.assertEqual(Path(path).read_text(encoding="utf-8"), first)
 
+    def test_the_scores_file_is_readable_by_others_after_apply(self):
+        old = os.umask(0o022)
+        try:
+            path = self.scores(self.example())
+            run(["apply", path])
+        finally:
+            os.umask(old)
+        self.assertEqual(Path(path).stat().st_mode & 0o044, 0o044)
+
+    def test_a_score_that_is_not_a_number_is_refused_whatever_the_form(self):
+        for token in ("NaN", "Infinity", "-Infinity"):
+            path = self.root / "scores.json"
+            path.write_text('{"rows": [{"concept": "A", "rel": 4, "use": 4, "nov": 4, "int": 4, "via": 4, "cvs": ' + token + "}]}", encoding="utf-8")
+            for command in ("check", "apply", "queue"):
+                code, _, err = run([command, str(path)])
+                self.assertEqual(code, 2, (token, command))
+                self.assertIn("is not a number", err)
+
     def test_check_passes_after_apply(self):
         path = self.scores(self.example())
         run(["apply", path])
@@ -296,9 +314,16 @@ class Coverage(Base):
         self.assertIn("3 run(s)", out)
 
     def test_a_bad_today_is_a_usage_error(self):
-        code, _, err = run(["coverage", self.index(), "--today", "12/12/2026"])
-        self.assertEqual(code, 2)
-        self.assertIn("YYYY-MM-DD", err)
+        for bad in ("12/12/2026", "20261212", "2026-12-12T00:00", "2026-W50-5", "2026-12-12\n"):
+            code, _, err = run(["coverage", self.index(), "--today", bad])
+            self.assertEqual(code, 2, repr(bad))
+            self.assertIn("YYYY-MM-DD", err)
+
+    def test_a_compact_date_in_the_index_reads_the_same_on_every_python(self):
+        text = INDEX.replace("2026-12-01", "20261201")
+        code, out, _ = run(["coverage", self.index(text), "--today", "2026-12-12", "--json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)[0]["tag"], "STALE")
 
     def test_the_index_written_by_the_gate_script_is_read(self):
         gate_path = Path(__file__).resolve().parents[2] / "dr" / "scripts" / "dr_gate.py"
@@ -345,7 +370,7 @@ class Lock(Base):
         run_dir = self.root / "cfe-x"
         run_dir.mkdir()
         (run_dir / "LOCK").write_text("garbage", encoding="utf-8")
-        code, out, _ = run(["lock", str(run_dir)])
+        code, out, _ = run(["lock", str(run_dir), "--holder", "first"])
         self.assertEqual(code, 1)
         self.assertIn("LOCK-HELD by unknown", out)
         self.old(run_dir / "LOCK")
@@ -356,15 +381,25 @@ class Lock(Base):
         run_dir.mkdir()
         (run_dir / "LOCK").write_text(json.dumps({"holder": "odd", "at": "2999-01-01T00:00:00Z"}), encoding="utf-8")
         self.old(run_dir / "LOCK")
-        self.assertEqual(run(["lock", str(run_dir)])[0], 0)
+        self.assertEqual(run(["lock", str(run_dir), "--holder", "one"])[0], 0)
         (run_dir / "LOCK").write_text("{}", encoding="utf-8")
         self.old(run_dir / "LOCK", days=-3)  # a file dated in the future
-        self.assertEqual(run(["lock", str(run_dir)])[0], 0)
+        self.assertEqual(run(["lock", str(run_dir), "--holder", "two"])[0], 0)
 
     def test_the_stale_limit_can_move(self):
         run_dir = self.root / "cfe-x"
         run(["lock", str(run_dir), "--holder", "a"])
-        self.assertEqual(run(["lock", str(run_dir), "--holder", "b", "--stale-hours", "0"])[0], 0)
+        self.old(run_dir / "LOCK", days=0.001)  # about 90 seconds
+        self.assertEqual(run(["lock", str(run_dir), "--holder", "b"])[0], 1)
+        self.assertEqual(run(["lock", str(run_dir), "--holder", "b", "--stale-hours", "0.01"])[0], 0)
+
+    def test_a_stale_limit_that_is_not_a_positive_number_is_refused(self):
+        run_dir = self.root / "cfe-x"
+        run(["lock", str(run_dir), "--holder", "a"])
+        for value in ("nan", "inf", "-inf", "0", "-1", "abc"):
+            code, _, err = run(["lock", str(run_dir), "--holder", "b", "--stale-hours", value])
+            self.assertEqual(code, 2, value)
+            self.assertEqual(json.loads((run_dir / "LOCK").read_text(encoding="utf-8"))["holder"], "a")
 
     def test_unlock_releases_only_ones_own_lock(self):
         run_dir = str(self.root / "cfe-x")
@@ -374,32 +409,66 @@ class Lock(Base):
         self.assertIn("belongs to a", err)
         self.assertEqual(run(["unlock", run_dir, "--holder", "b", "--force"])[0], 0)
         self.assertFalse((Path(run_dir) / "LOCK").exists())
-        self.assertIn("no lock", run(["unlock", run_dir])[1])
+        self.assertIn("no lock", run(["unlock", run_dir, "--holder", "a"])[1])
 
     def test_unlock_of_a_lock_that_is_not_an_object_does_not_crash(self):
         run_dir = self.root / "cfe-x"
         run_dir.mkdir()
         (run_dir / "LOCK").write_text("[]", encoding="utf-8")
-        self.assertEqual(run(["unlock", str(run_dir)])[0], 0)
+        self.assertEqual(run(["unlock", str(run_dir), "--holder", "me"])[0], 0)
         self.assertFalse((run_dir / "LOCK").exists())
 
-    def test_the_same_session_asking_again_renews_its_lock(self):
+    def test_a_lock_is_renewed_only_on_request_and_only_by_the_session_that_holds_it(self):
         run_dir = self.root / "cfe-x"
         run(["lock", str(run_dir), "--holder", "me"])
         self.old(run_dir / "LOCK", days=0.05)
         before = (run_dir / "LOCK").stat().st_mtime
+        # a second session that picked the same label asks for the lock: it is held
         code, out, _ = run(["lock", str(run_dir), "--holder", "me"])
+        self.assertEqual(code, 1)
+        self.assertIn("LOCK-HELD by me", out)
+        self.assertEqual((run_dir / "LOCK").stat().st_mtime, before)
+        code, out, _ = run(["lock", str(run_dir), "--holder", "me", "--renew"])
         self.assertEqual(code, 0)
         self.assertIn("lock renewed for me", out)
         self.assertGreater((run_dir / "LOCK").stat().st_mtime, before)
-        self.assertEqual(run(["lock", str(run_dir), "--holder", "other"])[0], 1)
-
-    def test_an_unlabeled_session_never_renews_the_lock_of_another(self):
-        run_dir = self.root / "cfe-x"
-        self.assertEqual(run(["lock", str(run_dir)])[0], 0)
-        code, out, _ = run(["lock", str(run_dir)])
+        code, out, _ = run(["lock", str(run_dir), "--holder", "other", "--renew"])
         self.assertEqual(code, 1)
-        self.assertIn("LOCK-HELD by unspecified", out)
+        self.assertIn("not yours to renew", out)
+
+    def test_a_lock_that_is_gone_cannot_be_renewed(self):
+        run_dir = self.root / "cfe-x"
+        run_dir.mkdir()
+        code, out, _ = run(["lock", str(run_dir), "--holder", "me", "--renew"])
+        self.assertEqual(code, 1)
+        self.assertIn("no lock to renew", out)
+        self.assertFalse((run_dir / "LOCK").exists())
+
+    def test_a_renewal_that_cannot_touch_the_file_is_an_error_and_not_a_success(self):
+        run_dir = self.root / "cfe-x"
+        run(["lock", str(run_dir), "--holder", "me"])
+        real = os.utime
+
+        def refuse(*arguments, **keywords):
+            raise PermissionError("read-only")
+
+        c.os.utime = refuse
+        try:
+            code, out, err = run(["lock", str(run_dir), "--holder", "me", "--renew"])
+        finally:
+            c.os.utime = real
+        self.assertEqual(code, 2)
+        self.assertNotIn("renewed", out)
+        self.assertIn("cannot renew", err)
+
+    def test_a_label_is_required_and_must_be_visible(self):
+        run_dir = self.root / "cfe-x"
+        for argv in (["lock", str(run_dir)], ["lock", str(run_dir), "--holder", ""], ["lock", str(run_dir), "--holder", "  "], ["lock", str(run_dir), "--holder", "\u200b"], ["unlock", str(run_dir)]):
+            code, _, err = run(argv)
+            self.assertEqual(code, 2, argv)
+            self.assertIn("--holder needs a label", err)
+        self.assertFalse((run_dir / "LOCK").exists())
+        self.assertEqual(run(["unlock", str(run_dir), "--force"])[0], 0)
 
     def test_a_takeover_that_moves_a_fresh_lock_puts_it_back(self):
         run_dir = self.root / "cfe-x"
@@ -426,14 +495,14 @@ class Lock(Base):
     def test_a_filesystem_problem_is_exit_2_with_a_message(self):
         not_a_folder = self.root / "plain-file"
         not_a_folder.write_text("x", encoding="utf-8")
-        for argv in (["lock", str(not_a_folder)], ["unlock", str(not_a_folder)]):
+        for argv in (["lock", str(not_a_folder), "--holder", "me"], ["unlock", str(not_a_folder), "--holder", "me"]):
             code, _, err = run(argv)
             self.assertIn(code, (0, 2), argv)
             self.assertNotIn("Traceback", err)
             self.assertNotIn("unexpected", err)
         locked = self.root / "dir-lock"
         (locked / "LOCK").mkdir(parents=True)
-        code, _, err = run(["unlock", str(locked)])
+        code, _, err = run(["unlock", str(locked), "--force"])
         self.assertEqual(code, 2)
         self.assertNotIn("Traceback", err)
         self.assertIn("cannot remove", err)

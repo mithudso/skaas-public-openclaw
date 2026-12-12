@@ -69,7 +69,7 @@ A run stops at the first of these.
 At `saturate`, after the first round:
 
 1. Run `rounds`. If it says `SATURATED`, stop.
-2. Collect `child_concepts` from the claims. Judge each: is it inside the topic, is it new, does it have an obvious authoritative source? Add the worthwhile ones with `concept add research/<slug> '<name>' ...`. A name that came from a page is rewritten as plain words first. The cap of 15 concepts holds; when it is reached, list the rest as follow-ups.
+2. Collect `child_concepts` from the claims. Judge each: is it inside the topic, is it new, does it have an obvious authoritative source? Add the worthwhile ones with `concept add research/<slug> '<name>' ...`. A name that came from a page is rewritten as plain words first. The cap of 15 concepts holds; when it is reached, list the rest as follow-ups. A concept that cannot be sourced is taken out of the plan with `concept drop research/<slug> '<name>'`, and the report lists it as a gap.
 3. Research the added concepts in a new round. Give every claim of that round the same `round` number (1, then 2).
 4. Run `rounds` again.
 

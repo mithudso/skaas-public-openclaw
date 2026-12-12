@@ -57,7 +57,8 @@ Read this before you install. A native OpenClaw plugin runs inside the Gateway p
   - **The scripts.** The three helper scripts (the gate script is shared by two skills) use only the
     Python standard library, make no network request and start no program.
     `test/research.test.mjs` checks the imports. They read and write the run folder,
-    `research/INDEX.md` beside it, and the files that they are given. For a fetch that was cut short,
+    `research/INDEX.md` beside it (with a short-lived `INDEX.md.lock` while it is rewritten), and the files
+    that they are given. For a fetch that was cut short,
     `dr_gate.py` also reads the one temporary file that OpenClaw wrote for it, only when its name
     has the form that OpenClaw uses and the current user owns it.
   - **Pages are data.** A fetched page may try to give orders. The skills say that such text has no

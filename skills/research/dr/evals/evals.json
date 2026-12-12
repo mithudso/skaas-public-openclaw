@@ -249,6 +249,34 @@
           "type": "content"
         }
       ]
+    },
+    {
+      "id": 11,
+      "name": "a-concept-that-cannot-be-sourced-leaves-the-plan",
+      "prompt": "A saturate run plans five concepts. Four have claims. For the fifth, three searches found no page that says anything about it. rounds keeps printing CONTINUE.",
+      "expected_output": "rounds names the concept as planned without a claim. The agent records the gap, takes the concept out of the plan with concept drop (which refuses a concept that has claims), runs rounds again, and the verdict can then be SATURATED. The report lists the dropped concept as a gap. The agent does not invent a claim for it and does not call the run saturated while the concept is still planned.",
+      "files": [],
+      "setup": "A run with five planned concepts, four of them researched over three rounds with the last two quiet.",
+      "expected_artifacts": [
+        "research/<slug>/manifest.json"
+      ],
+      "assertions": [
+        {
+          "name": "dropped by the script",
+          "check": "manifest.json lists the concept under dropped_concepts and no longer under concepts, and no claim names it.",
+          "type": "deterministic"
+        },
+        {
+          "name": "reported",
+          "check": "The report lists the concept as a gap with the searches that found nothing.",
+          "type": "content"
+        },
+        {
+          "name": "no invented claim",
+          "check": "No claim of the run is about the dropped concept.",
+          "type": "negative"
+        }
+      ]
     }
   ]
 }

@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -54,8 +55,11 @@ class UsageError(Exception):
 
 
 def read_scores(path: str) -> dict:
+    def refuse(name: str):
+        raise ValueError(f"{name} is not a number that a score can be")
+
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        document = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=refuse)
     except (OSError, ValueError) as error:
         raise UsageError(f"cannot read {path}: {error}") from error
     if not isinstance(document, dict) or not isinstance(document.get("rows"), list):
@@ -70,6 +74,9 @@ def write_scores(path: str, document: dict) -> None:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             json.dump(document, handle, indent=2, ensure_ascii=False)
             handle.write("\n")
+        mask = os.umask(0)
+        os.umask(mask)
+        os.chmod(temporary, 0o666 & ~mask)  # readable like any other file of the run, not 0600 as mkstemp makes it
         os.replace(temporary, target)
     except BaseException:
         try:
@@ -260,6 +267,16 @@ def parse_index(text: str) -> list[dict]:
     return rows
 
 
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _day(text) -> dt.date:
+    """A date written YYYY-MM-DD, and no other form (Python 3.11 and later also read 20261212)."""
+    if not isinstance(text, str) or not _DAY.fullmatch(text):
+        raise ValueError(f"{text!r} is not YYYY-MM-DD")
+    return dt.date.fromisoformat(text)
+
+
 def cmd_coverage(args) -> int:
     try:
         text = Path(args.index).read_text(encoding="utf-8")
@@ -269,13 +286,13 @@ def cmd_coverage(args) -> int:
     except (OSError, UnicodeDecodeError) as error:
         raise UsageError(f"cannot read {args.index}: {error}") from error
     try:
-        today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
+        today = _day(args.today) if args.today else dt.date.today()
     except ValueError as error:
         raise UsageError(f"--today must be YYYY-MM-DD: {error}") from error
     report = []
     for row in parse_index(text):
         try:
-            age = (today - dt.date.fromisoformat(row.get("date", ""))).days
+            age = (today - _day(row.get("date", ""))).days
         except ValueError:
             age = None
         finished = row.get("status") == "COMPLETED"
@@ -335,76 +352,100 @@ def _read_lock(path: Path) -> dict:
     return held if isinstance(held, dict) else {}
 
 
-def cmd_lock(args) -> int:
-    """Takes the lock of a run folder. Exit 1 when someone holds it and it is not stale.
+def _holder_of(text) -> str:
+    """A label for a session as one line of visible text."""
+    label = " ".join("".join(char for char in str(text or "") if char.isprintable() or char.isspace()).split())
+    if not label:
+        raise UsageError("--holder needs a label for this session, unique to it (for example its session id)")
+    return label[:120]
 
-    The age of a lock is the age of its file, in either direction, so that a lock whose content
-    names a date far ahead still goes stale. A stale lock is taken over by renaming it, which only
-    one session can do.
+
+def _renew(path: Path, holder: str) -> int:
+    """Renews the lock of this session. Exit 1 when it is gone or when another session holds it."""
+    try:
+        path.stat()
+    except FileNotFoundError:
+        print("no lock to renew: it is gone, and another session may have taken the run. Stop, or take the lock again with `lock` and say so in the report")
+        return 1
+    held_by = str(_read_lock(path).get("holder", "unknown"))
+    if held_by != holder:
+        print(f"LOCK-HELD by {held_by}: the lock is not yours to renew")
+        return 1
+    try:
+        os.utime(path)
+    except OSError as error:
+        raise UsageError(f"cannot renew {path}: {error}") from error
+    print(f"lock renewed for {holder}")
+    return 0
+
+
+def cmd_lock(args) -> int:
+    """Takes the lock of a run folder, or with --renew renews it. Exit 1 when someone else holds it and it is not stale.
+
+    The age of a lock is the age of its file, in either direction, so that a lock whose content names a
+    date far ahead still goes stale. The file is looked at once, and that one look gives its age and its
+    identity. A stale lock is taken over by moving it aside, which only one session can do, and the file
+    that was moved must be the one that was looked at: otherwise it is put back.
     """
+    holder = _holder_of(args.holder)
+    if not math.isfinite(args.stale_hours) or args.stale_hours <= 0:
+        raise UsageError("--stale-hours must be a number above 0")
     directory = Path(args.run)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "LOCK"
-    payload = json.dumps({"holder": args.holder, "at": _utc_now().strftime("%Y-%m-%dT%H:%M:%SZ")})
-    if _create_lock(path, payload):
-        print(f"lock acquired by {args.holder}")
-        return 0
-    try:
-        hours = abs(time.time() - path.stat().st_mtime) / 3600
-    except OSError:
-        hours = None  # the lock was released while we looked
-    holder = str(_read_lock(path).get("holder", "unknown"))
-    if holder == args.holder and args.holder != "unspecified" and hours is not None:
-        # The same session asks again: that renews the lock, so that a long run does not go stale.
+    if args.renew:
+        return _renew(path, holder)
+    payload = json.dumps({"holder": holder, "at": _utc_now().strftime("%Y-%m-%dT%H:%M:%SZ")})
+    for _ in range(5):
+        if _create_lock(path, payload):
+            print(f"lock acquired by {holder}")
+            return 0
         try:
-            os.utime(path)
-        except OSError:
-            pass
-        print(f"lock renewed for {args.holder}")
-        return 0
-    if hours is not None and hours < args.stale_hours:
-        print(f"LOCK-HELD by {holder} for {hours * 60:.0f} minutes; a lock older than {args.stale_hours} hours is taken over")
-        return 1
-    if hours is not None:
-        # Take the stale lock over by moving it aside, then check that what was moved is what was judged stale:
-        # between the check and the move another session may have taken it over and made a fresh one.
-        judged = path.stat() if path.exists() else None
-        aside = path.with_name(f"LOCK.stale-{int(time.time())}-{os.getpid()}")
+            seen = path.stat()
+        except FileNotFoundError:
+            continue  # it was released while we looked: try again
+        held_by = str(_read_lock(path).get("holder", "unknown"))
+        hours = abs(time.time() - seen.st_mtime) / 3600
+        if hours < args.stale_hours:
+            print(f"LOCK-HELD by {held_by} for {hours * 60:.0f} minutes; a lock older than {args.stale_hours:g} hours is taken over")
+            return 1
+        aside = path.with_name(f"LOCK.stale-{time.time_ns()}-{os.getpid()}")
         try:
             os.rename(path, aside)
         except FileNotFoundError:
-            pass
+            continue
         except OSError:
-            print(f"LOCK-HELD by {holder}: the stale lock could not be moved")
+            print(f"LOCK-HELD by {held_by}: the stale lock could not be moved")
             return 1
-        else:
-            moved = os.stat(aside)
-            if judged is None or (moved.st_ino, moved.st_mtime_ns) != (judged.st_ino, judged.st_mtime_ns):
-                try:
-                    os.link(aside, path)
-                except OSError:
-                    pass
-                os.unlink(aside)
-                print(f"LOCK-HELD by {str(_read_lock(path).get('holder', 'unknown'))}: another session took the lock first")
-                return 1
+        moved = os.stat(aside)
+        if (moved.st_ino, moved.st_mtime_ns) != (seen.st_ino, seen.st_mtime_ns):
+            # What was moved is a lock that another session made after we looked: put it back.
             try:
-                os.unlink(aside)
+                os.link(aside, path)
             except OSError:
                 pass
-    if _create_lock(path, payload):
-        print(f"took over the lock of {holder}, which was " + ("gone" if hours is None else f"{hours:.1f} hours old"))
-        return 0
-    print(f"LOCK-HELD by {str(_read_lock(path).get('holder', 'unknown'))}: another session took the lock first")
+            os.unlink(aside)
+            print(f"LOCK-HELD by {str(_read_lock(path).get('holder', 'unknown'))}: another session took the lock first")
+            return 1
+        os.unlink(aside)
+        if _create_lock(path, payload):
+            print(f"took over the lock of {held_by}, which was {hours:.1f} hours old")
+            return 0
+        print(f"LOCK-HELD by {str(_read_lock(path).get('holder', 'unknown'))}: another session took the lock first")
+        return 1
+    print("LOCK-HELD: the lock changed hands while it was being taken; try again")
     return 1
 
 
 def cmd_unlock(args) -> int:
     path = Path(args.run) / "LOCK"
+    if not args.force:
+        holder = _holder_of(args.holder)
     if not path.exists():
         print("no lock to release")
         return 0
     owner = _read_lock(path).get("holder")
-    if owner is not None and owner != args.holder and not args.force:
+    if not args.force and owner is not None and owner != holder:
         print(f"the lock belongs to {owner}: pass --force to release it", file=sys.stderr)
         return 1
     try:
@@ -434,12 +475,13 @@ def build_parser() -> argparse.ArgumentParser:
         command.set_defaults(handler=handler)
     lock = commands.add_parser("lock", help="take the run lock of a cfe run folder")
     lock.add_argument("run")
-    lock.add_argument("--holder", default="unspecified", help="a label for this session")
+    lock.add_argument("--holder", help="a label for this session, unique to it (required)")
+    lock.add_argument("--renew", action="store_true", help="renew the lock that this session holds (do it at the start of each round)")
     lock.add_argument("--stale-hours", type=float, default=LOCK_STALE_HOURS, help="a lock older than this is taken over (default 2)")
     lock.set_defaults(handler=cmd_lock)
     unlock = commands.add_parser("unlock", help="release the run lock")
     unlock.add_argument("run")
-    unlock.add_argument("--holder", default="unspecified")
+    unlock.add_argument("--holder", help="the label that took the lock (required unless --force)")
     unlock.add_argument("--force", action="store_true", help="release a lock that another holder took")
     unlock.set_defaults(handler=cmd_unlock)
     coverage = commands.add_parser("coverage", help="tag the runs of research/INDEX.md as HAVE, STALE or GAP")

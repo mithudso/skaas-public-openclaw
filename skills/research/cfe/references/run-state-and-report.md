@@ -19,7 +19,7 @@ The `dr` runs of the cohorts are separate folders next to this one: `research/<s
 
 ## Lock
 
-At the start: `python3 {baseDir}/scripts/cvs_check.py lock research/cfe-<slug> --holder '<a label for this session>'`. Exit 0 means that you hold it. Exit 1 prints `LOCK-HELD`: another session works on this family. Report that and stop. A lock goes stale after two hours, so run the same command again with the same label at the start of each round: that renews it. A lock older than two hours is taken over, and the output says so. At the end, on every exit: `python3 {baseDir}/scripts/cvs_check.py unlock research/cfe-<slug> --holder '<the same label>'`.
+At the start: `python3 {baseDir}/scripts/cvs_check.py lock research/cfe-<slug> --holder '<a label that is unique to this session, such as its session id>'`. The label is required. Exit 0 means that you hold it. Exit 1 prints `LOCK-HELD`: another session works on this family (a second session that picked the same label is held too). Report that and stop. A lock goes stale after two hours, so at the start of each round renew it with the same command and `--renew`; it exits 1 when the lock is gone or is another session's, and then you stop. A lock older than two hours is taken over, and the output says so. At the end, on every exit: `python3 {baseDir}/scripts/cvs_check.py unlock research/cfe-<slug> --holder '<the same label>'`.
 
 ## Checkpoint and resume
 

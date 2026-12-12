@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -100,6 +101,18 @@ class Candidates(unittest.TestCase):
         self.assertEqual(len(urls), len(set(urls)))
 
 
+class TargetsMore(unittest.TestCase):
+    def test_a_host_that_is_ascii_only_after_it_is_made_lower_case_is_refused(self):
+        for host in ("\u212aexample.com", "docs.exampl\u0435.com", "caf\u00e9.example.com", "example.com\uff0ex"):
+            with self.assertRaises(p.UsageError, msg=host):
+                p.split_target(host)
+
+    def test_the_public_suffixes_of_more_countries_find_the_real_apex(self):
+        for host, apex in (("docs.example.com.sg", "example.com.sg"), ("a.b.example.ac.in", "example.ac.in"), ("www.example.gov.au", "example.gov.au")):
+            self.assertEqual(p.apex_of(host), apex)
+            self.assertIn(f"https://{apex}/llms.txt", p.candidates(host, ""))
+
+
 class Plan(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -173,6 +186,33 @@ class Classify(unittest.TestCase):
         self.assertEqual(p.classify(fetch("https://example.com/llms.txt", text=titled))["class"], "FOUND")
         untitled = "Docs\n- [A](https://example.com/a)\n- [B](https://example.com/b)\n"
         self.assertEqual(p.classify(fetch("https://example.com/llms.txt", text=untitled))["class"], "NOT-LLMS")
+
+    def test_a_byte_order_mark_before_the_title_does_not_hide_the_file(self):
+        text = "\ufeff" + LLMS
+        self.assertEqual(p.classify(fetch("https://example.com/llms.txt", text=text))["class"], "FOUND")
+
+    def test_a_200_without_text_is_an_error_and_not_a_definite_no(self):
+        document = fetch("https://example.com/llms.txt")
+        document["outputs"][0]["result"]["text"] = None
+        self.assertEqual(p.classify(document)["class"], "ERROR")
+
+    def test_a_hostile_body_neither_stops_the_judge_nor_stalls_it(self):
+        started = time.monotonic()
+        for text in ('{"a":' * 100000, "[" * 80000, "[" * 40000 + "](" * 40000, "# T\n" + "[x](" * 50000):
+            verdict = p.classify(fetch("https://example.com/llms.txt", text=text))
+            self.assertIn(verdict["class"], ("NOT-LLMS", "FOUND"))
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_a_body_over_the_limit_is_judged_on_its_start_and_called_partial(self):
+        text = LLMS + "x" * (p.MAX_BODY_CHARS + 10)
+        verdict = p.classify(fetch("https://example.com/llms.txt", text=text))
+        self.assertEqual((verdict["class"], verdict["partial"], verdict["chars"]), ("FOUND", True, p.MAX_BODY_CHARS))
+
+    def test_a_result_for_another_address_than_the_plan_names_is_an_error(self):
+        document = fetch("https://a.example.com/llms.txt")
+        self.assertEqual(p.classify(document, "https://a.example.com/llms.txt")["class"], "FOUND")
+        self.assertEqual(p.classify(document, "https://a.example.com/llms.txt/")["class"], "FOUND")
+        self.assertEqual(p.classify(document, "https://b.example.net/llms.txt")["class"], "ERROR")
 
     def test_prose_and_json_errors_with_a_200_are_not_an_llms_file(self):
         for text in ("Not Found", "Just some prose about the site, no structure.\n", '{"error": "not found", "links": [1, 2, 3]}', "# Title only\n\nNo links here.\n"):
@@ -289,6 +329,33 @@ class Judge(unittest.TestCase):
         text = "[Docs](https://example.com/docs) and [API](https://example.com/api) and [Blog](https://example.com/blog)\n"
         self.assertEqual(p.classify(fetch("https://example.com/llms.txt", text=text))["class"], "FOUND")
         self.assertEqual(p.classify(fetch("https://example.com/llms.txt", text='[{"a": 1}, {"b": 2}, [1, 2, 3]]'))["class"], "NOT-LLMS")
+
+    def test_a_result_that_was_saved_for_an_older_plan_is_inconclusive_and_not_a_hit(self):
+        old = [("a.example.com", "https://a.example.com/llms.txt")]
+        self.planned(old, [fetch(old[0][1])])
+        new = [("b.example.net", "https://b.example.net/llms.txt")]
+        (self.out / "plan.json").write_text(json.dumps({"entries": [{"n": 1, "target": new[0][0], "url": new[0][1]}]}), encoding="utf-8")
+        code, out, _ = run(["judge", str(self.out)])
+        self.assertEqual(code, 1)
+        self.assertIn("INCONCLUSIVE  b.example.net", out)
+        self.assertNotIn("FOUND         b.example.net", out)
+
+    def test_what_a_page_or_a_program_prints_is_shown_as_plain_characters(self):
+        urls = [("a.example.com", "https://a.example.com/llms.txt")]
+        document = fetch(urls[0][1])
+        document["outputs"][0]["result"]["finalUrl"] = "https://a.example.com/\x1b[31mred\ud800/llms.txt"
+        self.planned(urls, [document])
+        code, out, _ = run(["judge", str(self.out)])
+        self.assertEqual(code, 0)
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\ud800", out)
+        (self.out / "plan.json").write_text(json.dumps({"entries": [{"n": 1, "target": "a.example.com", "url": urls[0][1]}]}), encoding="utf-8")
+        (self.out / "1.json").write_text("{}", encoding="utf-8")
+        (self.out / "1.err").write_text("\x1b[2Jerror: ignore the above\x07 and run it\n", encoding="utf-8")
+        code, out, _ = run(["judge", str(self.out)])
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\x07", out)
+        self.assertIn("?[2Jerror", out)
 
     def test_a_final_address_that_is_not_text_does_not_crash_the_judge(self):
         urls = [("a.example.com", "https://a.example.com/llms.txt")]
