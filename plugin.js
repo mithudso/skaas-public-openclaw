@@ -20,7 +20,7 @@ export const plugin = {
   name: "SKaaS",
   // The same sentence as in openclaw.plugin.json and package.json. A test compares them.
   description:
-    "Skills, hooks and the MCP server of SKaaS for OpenClaw: versioned skills on demand, project memory and work tracking, plus the deep optimizer and llms skill families.",
+    "Skills, hooks and the MCP server of SKaaS for OpenClaw: versioned skills on demand, project memory and work tracking, plus the deep optimizer, llms and research skill families.",
   /**
    * @param {{
    *   pluginConfig?: Record<string, unknown>,

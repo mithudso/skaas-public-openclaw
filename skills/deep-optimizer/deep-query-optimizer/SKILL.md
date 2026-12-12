@@ -198,5 +198,5 @@ Given customer IDs 1, 1 and 2, adding DISTINCT to a projection yields 1 and 2. R
 
 This guide names skills and tools that this pack does not ship. Each one is optional. When it is not installed, do that part of the work yourself with the tools you have, or tell the person that it is out of scope. Do not stop because it is missing.
 
-- Skills: `ai-mcp-sdk-prompting`, `cfe`, `concept-family-explorer`, `convergence-loop-runner`, `da-data-engineering-platform`, `deep-eval-optimizer`, `deep-mongodb-mql-query-optimizer`, `deep-research`, `deep-strategy-optimizer`, `dr`, `prompt-helper-optimizer`, `skill-tree-architect`, `software-engineering-patterns`.
+- Skills: `ai-mcp-sdk-prompting`, `concept-family-explorer`, `convergence-loop-runner`, `da-data-engineering-platform`, `deep-eval-optimizer`, `deep-mongodb-mql-query-optimizer`, `deep-research`, `deep-strategy-optimizer`, `prompt-helper-optimizer`, `skill-tree-architect`, `software-engineering-patterns`.
 - Tool: `global-ai-hub` (the Global AI Hub of https://github.com/mithudso/llms-explorer: a local index of skills, documents and llms files).

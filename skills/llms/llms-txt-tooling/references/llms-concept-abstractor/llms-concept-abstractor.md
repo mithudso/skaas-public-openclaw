@@ -65,7 +65,7 @@ lexicon and on classifying what the harvest returns.
 |---|---|
 | `<concept>` | the concept to abstract (required); quote multi-word names |
 | `--from P…` | scope: docset export dir(s), `llms-facts.txt`, `all_units.jsonl`, llms-full mirror `.txt`, web-text-mirror `.md`, any `.md`/`.txt`, PDF/EPUB/DOCX (converted first), URL (mirrored first), dir, glob |
-| `--match "<theme>"` | discover scope: every hub docset / mirrored site whose host, title or category matches (e.g. `"database"`) — list it to the user before scanning |
+| `--match '<theme>'` | discover scope: every hub docset / mirrored site whose host, title or category matches (e.g. `'database'`) — list it to the user before scanning |
 | `--estate` | scope = every hub export facts file + every llms-full mirror (cheap: ~20k units/s) |
 | `--aliases a,b,…` | seed lexicon terms (relation `synonym` unless written `term=relation`) |
 | `--exclude "phrase",…` | polysemy guards ("heart of the matter", "index finger") |
@@ -242,7 +242,7 @@ units**, naming the source count and the facets covered. Skip with `--no-llm`.
 
 ```
 $PY compile --out <pack-dir> --lexicon lexicon.json --classified classified.jsonl \
-    --concept "<name>" --summary "…" --budget-tokens 8000 --rights extractive [--base-url U]
+    --concept '<name>' --summary '<one sentence>' --budget-tokens 8000 --rights extractive [--base-url U]
 ```
 
 Writes `llms.txt`, `llms-full.txt`, `llms-small.txt`, `llms-facts.txt`, `llms-vocabulary.txt`,

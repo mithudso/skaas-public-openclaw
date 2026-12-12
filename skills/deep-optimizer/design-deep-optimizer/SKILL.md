@@ -262,5 +262,5 @@ Append telemetry rows per the canonical telemetry schema in
 
 This guide names skills and tools that this pack does not ship. Each one is optional. When it is not installed, do that part of the work yourself with the tools you have, or tell the person that it is out of scope. Do not stop because it is missing.
 
-- Skills: `ai-mcp-sdk-prompting`, `cfe`, `concept-family-explorer`, `convergence-loop-runner`, `deep-eval-optimizer`, `deep-research`, `deep-strategy-optimizer`, `dr`, `frontend-ui`, `misc-catch-all`, `skill-tree-architect`, `writing-expert`.
+- Skills: `ai-mcp-sdk-prompting`, `concept-family-explorer`, `convergence-loop-runner`, `deep-eval-optimizer`, `deep-research`, `deep-strategy-optimizer`, `frontend-ui`, `misc-catch-all`, `skill-tree-architect`, `writing-expert`.
 - Tool: `global-ai-hub` (the Global AI Hub of https://github.com/mithudso/llms-explorer: a local index of skills, documents and llms files).

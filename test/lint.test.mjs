@@ -83,7 +83,7 @@ test("this pack passes its own lint, and the README states its numbers", () => {
   assert.ok(report.totals.standing <= MAX_STANDING_TOTAL);
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");
   const stated =
-    /\*\*(\d+) skills\*\* written for OpenClaw: (\d+) for .*?, (\d+) deep optimizers and (\d+) for llms files/.exec(
+    /\*\*(\d+) skills\*\* written for OpenClaw: (\d+) for .*?, (\d+) deep optimizers, (\d+) for llms files and (\d+) for research/.exec(
       readme,
     );
   assert.notEqual(stated, null, "the README states how many skills the pack holds");
@@ -93,6 +93,7 @@ test("this pack passes its own lint, and the README states its numbers", () => {
     family("skaas"),
     family("deep-optimizer"),
     family("llms"),
+    family("research"),
   ]);
   for (const row of report.skills) {
     assert.ok(readme.includes(`[\`${row.name}\`](${row.path}/SKILL.md)`), `${row.name} is listed`);
@@ -1091,9 +1092,11 @@ test("every name of a tool, an alias and a variable of another harness is found"
       `${tool}, once each`,
     );
   }
-  const aliases = "pdo cdo sko ado deo dqo deso dso ldo lca ph phe ce dr cfe dmqo taa".split(" ");
+  const aliases = "pdo cdo sko ado deo dqo deso dso ldo lca ph phe ce dmqo taa".split(" ");
   for (const alias of aliases)
     assert.deepEqual(hits(`Then run /${alias} on it.`), ["alias"], alias);
+  // `dr` and `cfe` are skills of this pack: OpenClaw's command for each is the skill's own name.
+  for (const own of ["dr", "cfe"]) assert.deepEqual(hits(`Then run /${own} on it.`), [], own);
   for (const variable of ["CLAUDE_X", "CODEX_HOME", "CURSOR_Y", "GEMINI_KEY", "$PLUGIN_ROOT/x"]) {
     assert.deepEqual(hits(`Read ${variable} first.`), ["harness-variable"], variable);
   }
