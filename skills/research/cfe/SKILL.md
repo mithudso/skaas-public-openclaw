@@ -7,7 +7,7 @@ homepage: https://github.com/mithudso/skaas-public-openclaw
 
 # cfe: concept family explorer
 
-`{baseDir}` is this skill's own directory.
+`{baseDir}` is this skill's own directory. When its path holds a space, write every path under it in single quotes in a command.
 
 The gap-discovery layer above `dr`. Give it a subject. It maps the whole family around it (parent, siblings, children, adjacent fields, the frontier), checks what you already have, scores every gap, researches the viable ones with `dr`, and re-expands from what the research found, until the family is explored and a measured test says so. `dr` goes deep on named concepts. `cfe` finds which concepts are worth it.
 
@@ -32,13 +32,13 @@ Everything researched goes through the `dr` skill and its evidence rules: source
 
 ## Steps
 
-0. **Lock and resume.** `python3 {baseDir}/scripts/cvs_check.py lock research/cfe-<slug> --holder '<label>'`. `LOCK-HELD` means stop. If `state.json` exists, ask once whether to resume or start fresh; the default is to resume. Details: `{baseDir}/references/run-state-and-report.md`.
+0. **Lock and resume.** `python3 {baseDir}/scripts/cvs_check.py lock research/cfe-<slug> --holder '<label>'`. `LOCK-HELD` means stop, unless the lock carries your own label: then renew it with `--renew`. If `state.json` exists, ask once whether to resume or start fresh; the default is to resume. Details: `{baseDir}/references/run-state-and-report.md`.
 1. **Map.** Name 5 to 12 candidates for each of the five neighborhoods, and write 5 to 10 competency questions, into `research/cfe-<slug>/family.md`. Read `{baseDir}/references/family-mapping.md`.
 2. **Inventory.** Tag each candidate HAVE, STALE or GAP from `python3 {baseDir}/scripts/cvs_check.py coverage research/INDEX.md --json`, `openclaw skills list --json` and the skill folders. Expand aliases before you tag a GAP. Only a strong hit makes a HAVE.
 3. **Gap set.** Gaps are the GAP and STALE candidates plus the frontier names. Nothing is dropped silently.
 4. **Score.** Rate every gap on five axes of 0 to 5, with a reason, in `scores.json`, then `python3 {baseDir}/scripts/cvs_check.py apply research/cfe-<slug>/scores.json` and `check`. Read `{baseDir}/references/scoring-rubric.md`. Hard gates: viability 1 or less and novelty 0 are SKIP.
 5. **Queue.** `python3 {baseDir}/scripts/cvs_check.py queue research/cfe-<slug>/scores.json --json` gives the order and the cohorts of at most 8. With `dryRun`, stop here and report the plan with the status `DRY-RUN`.
-6. **Research.** One cohort at a time: confirm each concept is still a gap, then run the `dr` method for the cohort (`dr_gate.py init` with the hub, workers, gate, blind review, final gate). A failed concept is logged and not retried. After the cohort's final gate build the hub (a reference file per concept, a routing row, `render --appendix`, `prose`), then close the cohort with `finish --status COMPLETED --drop-empty --prose-reviewed '<label>'`. Read `{baseDir}/references/saturation-and-loop.md`.
+6. **Research.** One cohort at a time: confirm each concept is still a gap, then run the `dr` method for the cohort (`dr_gate.py init` with the hub, workers, gate, blind review, final gate). A failed concept is logged and not retried. After the cohort's final gate build the hub (a reference file per concept, a routing row, `render --appendix`, `prose`), then close the cohort with `finish --status COMPLETED --drop-empty --prose-reviewed '<label>'` (a cohort in which no concept has a claim of its own closes as `INSUFFICIENT-AUTHORITY`). Read `{baseDir}/references/saturation-and-loop.md`.
 7. **Re-expand.** Harvest new candidates from the evidence of this run only, inventory and score them, queue those above the threshold. This is the next round, up to `maxRounds`.
 8. **Saturation.** After two consecutive empty rounds, run the blind gate: a fresh sub-agent that sees only the subject and the candidate names and proposes what is missing. Exit with one of `SATURATED-FRONTIER`, `SATURATION-DISSENT`, `SATURATED-COVERAGE`, `BUDGET_EXHAUSTED`, `LOCK-HELD`, `BLOCKED`, `DRY-RUN`.
 9. **Optimize.** For each skill that the run created or changed, run `skill-optimizer` if it is installed. Skipped on `BUDGET_EXHAUSTED`, and listed as owed.

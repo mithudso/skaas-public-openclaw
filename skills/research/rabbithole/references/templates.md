@@ -16,7 +16,7 @@ Started: <date>
 
 ## 2. Dossier: `research/<slug>/dossier.md`
 
-Write it in plain prose, grouped by what the reader wants to know. Every factual sentence ends with the id or ids of the claims it rests on, in square brackets, as in `[slow-start-007]` or `[slow-start-007, slow-start-012]`. A sentence without a claim behind it does not go in. `render` checks all of it. The counts in the header lines are the one place where a number needs no claim; `render` may warn about them, and that warning can be ignored.
+Write it in plain prose, grouped by what the reader wants to know. Every factual sentence ends with the id or ids of the claims it rests on, in square brackets, as in `[slow-start-007]` or `[slow-start-007, slow-start-012]`. A sentence without a claim behind it does not go in. `render` checks the claim ids of the dossier and warns about a paragraph with a number and no id; it cannot see a fact that cites nothing and holds no number, which is what the blind prose check (`prose`) is for. The counts in the header lines are the one place where a number needs no claim; `render` may warn about them, and that warning can be ignored.
 
 ```markdown
 # <Concept>: depth dossier
