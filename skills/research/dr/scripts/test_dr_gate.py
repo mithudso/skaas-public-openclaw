@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 import unittest
 from pathlib import Path
@@ -221,6 +222,32 @@ class QuoteEdgesMore(unittest.TestCase):
         self.assertIsNotNone(g.find_quote(body, unicodedata.normalize("NFD", "the caf\u00e9 is open now")))
 
 
+class QuoteEdgesRound5(unittest.TestCase):
+    def test_a_quote_may_not_stop_inside_a_word_that_has_combining_marks(self):
+        body = "\u092a\u0930\u0940\u0915\u094d\u0937\u0923 \u0915\u0947 \u0932\u093f\u090f \u0924\u0948\u092f\u093e\u0930 \u0939\u0948\u0902"
+        self.assertIsNotNone(g.find_quote(body, body))
+        self.assertIsNone(g.find_quote(body, body[:3] + " \u0915\u0947"), "no match at all")
+        self.assertIsNone(g.find_quote(body + " " + body, body[3:] + " " + body[: len(body) - 4]))
+        self.assertIsNone(g.find_quote("caf\u0065\u0301s are open every day", "caf\u0065 are open every day"))
+
+    def test_a_mark_that_only_sets_the_direction_does_not_come_between_a_quote_and_its_page(self):
+        body = "the reader\u200f can go on\u200e and finish the \u2066whole\u2069 page"
+        self.assertIsNotNone(g.find_quote(body, "the reader can go on and finish the whole page"))
+
+    def test_a_quote_that_stands_in_thousands_of_places_but_at_no_word_edge_is_not_searched_for_ever(self):
+        started = time.monotonic()
+        self.assertIsNone(g.find_quote("a" * 400000, "a" * 1400))
+        self.assertLess(time.monotonic() - started, 10)
+        body = "xab cdx " * 10 + "ab cd"
+        self.assertIsNotNone(g.find_quote(body, "ab cd"))
+        old = g.MAX_QUOTE_CANDIDATES
+        g.MAX_QUOTE_CANDIDATES = 5
+        try:
+            self.assertIsNone(g.find_quote(body, "ab cd"))
+        finally:
+            g.MAX_QUOTE_CANDIDATES = old
+
+
 class Figures(unittest.TestCase):
     def test_numbers_and_backticked_identifiers_are_figures(self):
         self.assertEqual(g.figures_of("Port 8080 and `SO_REUSEADDR` set 1.5 s."), ["SO_REUSEADDR", "8080", "1.5"])
@@ -259,6 +286,27 @@ class Figures(unittest.TestCase):
         # a range written with a hyphen states two numbers, not a sign
         self.assertEqual(g.figures_of("from 10-20 seconds"), ["10", "20"])
         self.assertEqual(g.figures_of("(-3) and x = +4"), ["-3", "+4"])
+
+    def test_a_minus_sign_and_a_superscript_cannot_be_dropped_from_a_figure(self):
+        for statement, quote, expected in (
+            ("It returns \u22125 here", "returns 5 here", False),
+            ("It returns \u20135 here", "returns 5 here", False),
+            ("It returns 5 here", "returns -5 here", False),
+            ("It returns 5 here", "returns 3-5 here", True),
+            ("about 10\u00b2 bytes", "about 10 bytes", False),
+            ("about 10\u00b2 bytes", "about 10\u00b2 bytes", True),
+            ("2\u00b3\u00b2 values", "2 values", False),
+            ("10\u00bd cm", "10 cm", False),
+            ("It returns \u22125 here", "returns \u22125 here", True),
+        ):
+            figures = g.figures_of(statement)
+            self.assertEqual(all(g.figure_in_quote(token, quote) for token in figures), expected, (statement, quote, figures))
+
+    def test_an_address_and_a_build_number_copied_from_the_quote_pass(self):
+        for text in ("host 198.51.100.7 only", "build 120.0.6099.109 here", "Chrome 15.5.1.2 and up", "Python 3.13.0rc1 is out", "pkg 1.0.0a1 is out", "tag 1.2.3-beta.4 is out"):
+            figures = g.figures_of(text)
+            self.assertEqual(len(figures), 1, (text, figures))
+            self.assertTrue(g.figure_in_quote(figures[0], text), (text, figures))
 
     def test_an_identifier_must_appear_whole(self):
         self.assertTrue(g.figure_in_quote("SO_REUSEADDR", "the SO_REUSEADDR option"))
@@ -1240,6 +1288,68 @@ class Rounds(Base):
         self.rows_of("\n".join(items) + "\n", [quotes[:10], quotes[10:20], quotes[20:30]])
         self.assertEqual([row["new_passages"] for row in self.read()["rounds"]], [10, 10, 10])
 
+    def test_one_claim_over_a_whole_table_stands_on_a_few_passages_only(self):
+        rows = [f"| thing {n:04d} | value {n:04d} |" for n in range(1, 75)]
+        sentences = [f"Another fact number {n:04d} is written here as a complete sentence of its own." for n in range(1, 7)]
+        body = "\n".join(rows) + "\n\n" + "\n".join(sentences) + "\n"
+        quote = "\n".join(rows[:50])
+        self.assertLessEqual(len(quote), 1500)
+        self.rows_of(body, [[quote], sentences[:2], sentences[2:4]])
+        report = self.read()
+        self.assertEqual([row["new_passages"] for row in report["rounds"]], [g.MAX_PASSAGES_PER_CLAIM, 2, 2])
+        self.assertEqual(report["verdict"], "CONTINUE")
+
+    def test_plain_lines_that_end_without_a_full_stop_are_passages_of_their_own(self):
+        lines = [f"Fixed the crash number {n:04d} when the parser reads an empty input file" for n in range(1, 31)]
+        self.rows_of("\n".join(lines) + "\n", [lines[:10], lines[10:20], lines[20:30]])
+        self.assertEqual([row["new_passages"] for row in self.read()["rounds"]], [10, 10, 10])
+
+    def test_a_sentence_that_was_wrapped_over_lines_is_one_passage(self):
+        sentences = []
+        for n in range(1, 21):
+            sentences.append(f"The reader of the item number {n:04d} has to keep the connection open until the last\nsegment of the stream was acknowledged by the other side, and then it may close it.")
+        body = "\n\n".join(sentences) + "\n"
+        first_halves = [text.split("\n")[0] for text in sentences]
+        second_halves = [text.split("\n")[1] for text in sentences]
+        self.rows_of(body, [first_halves[:10], second_halves[:10], first_halves[10:], second_halves[10:]])
+        self.assertEqual([row["new_passages"] for row in self.read()["rounds"]], [10, 0, 10, 0])
+
+    def test_a_text_with_windows_line_ends_has_the_same_passages_as_one_with_unix_line_ends(self):
+        lines = [f"Fact number {n:04d} stands alone here" for n in range(1, 31)]
+        for ending in ("\n", "\r\n"):
+            body = (ending + ending).join(lines) + ending
+            self.rows_of(body, [lines[:10], lines[10:20], lines[20:30]])
+            self.assertEqual([row["new_passages"] for row in self.read()["rounds"]], [10, 10, 10], repr(ending))
+        long_lines = [f"fact number {n:04d} stands alone here and runs on well past fifty characters" for n in range(1, 31)]
+        for ending in ("\n", "\r\n"):
+            self.rows_of((ending + ending).join(long_lines) + ending, [long_lines[:10], long_lines[10:20], long_lines[20:30]])
+            self.assertEqual([row["new_passages"] for row in self.read()["rounds"]], [10, 10, 10], repr(ending))
+        text = "First part\r\n\r\nsecond part\r\n\r\nthird part that is long enough to stand on its own as a line"
+        def units(value):
+            starts = g.sentence_starts(value)
+            return [value[low:high].strip() for low, high in zip(starts, [*starts[1:], len(value)]) if value[low:high].strip()]
+
+        self.assertEqual(len(units(text)), 3)
+        self.assertEqual(units(text), units(text.replace("\r\n", "\n")))
+
+    def test_short_lines_that_start_in_lower_case_are_passages_of_their_own(self):
+        lines = [f"fact {n:04d} stands alone" for n in range(1, 31)]
+        self.rows_of("\n".join(lines) + "\n", [lines[:10], lines[10:20], lines[20:30]])
+        self.assertEqual([row["new_passages"] for row in self.read()["rounds"]], [10, 10, 10])
+
+    def test_claims_that_fail_the_gate_keep_the_run_from_being_called_saturated(self):
+        self.make([(0, 40, [])])
+        source_id = self.claims_file()[0]["source_id"]
+        bad = [
+            {"id": f"handshake-{n:03d}", "concept": "Handshake", "statement": "Never found " + "".join("abcdefghij"[int(d)] for d in f"{n:03d}") + ".", "source_id": source_id, "url": BIG_URL, "quote": f"a passage that is nowhere in the page text, number {n}", "round": 1}
+            for n in range(60, 65)
+        ]
+        self.write_claims(self.claims_file() + bad)
+        report = self.read("--through", "3")
+        self.assertEqual(report["claims_failing_the_gate"], 5)
+        self.assertEqual(report["verdict"], "CONTINUE")
+        self.assertIn("5 claim(s) fail the gate", run(["rounds", self.run_dir, "--through", "3"])[1])
+
     def test_sentences_of_a_language_with_its_own_full_stop_are_passages_of_their_own(self):
         sentences = [f"\u8fd9\u662f\u7b2c{n:04d}\u4e2a\u53e5\u5b50\uff0c\u5b83\u8bf4\u660e\u4e00\u4e2a\u72ec\u7acb\u7684\u4e8b\u5b9e\uff0c\u5e76\u4e14\u4e0e\u5176\u4ed6\u53e5\u5b50\u6ca1\u6709\u91cd\u590d\u5185\u5bb9\u3002" for n in range(1, 31)]
         self.rows_of("".join(sentences), [sentences[:10], sentences[10:20], sentences[20:30]])
@@ -1521,6 +1631,45 @@ class Render(Base):
         code, out, _ = self.render()
         self.assertEqual(code, 1)
         self.assertIn("unknown_claim:no-such-claim-999", out)
+
+    def test_nothing_between_two_rules_or_after_a_hash_is_hidden_from_render_and_prose(self):
+        cases = {
+            "a rule, prose and a rule": "---\n\nThe window is 10 segments [nope-999].\n\n---\n\nIt starts with a handshake [handshake-001].\n",
+            "a rule without its partner": "---\nThe window is 10 segments [nope-999].\n\nIt starts with a handshake [handshake-001].\n",
+            "a wrapped line that starts with a hash": "It starts with a handshake [handshake-001] and\n#4521 went wrong [nope-999].\n",
+            "a line that starts with a shebang": "It starts with a handshake [handshake-001]:\n#!/bin/sh [nope-999]\n",
+        }
+        for name, text in cases.items():
+            self.write(text)
+            code, out, _ = self.render()
+            self.assertEqual(code, 1, name)
+            self.assertIn("unknown_claim:nope-999", out, name)
+            packets = [json.loads(line) for line in run(["prose", self.run_dir, str(self.doc)])[1].splitlines()]
+            self.assertTrue(any("nope-999" in packet["text"] for packet in packets), name)
+
+    def test_front_matter_is_metadata_but_an_id_in_it_has_to_be_real(self):
+        self.write("---\nname: tcp\ndescription: How TCP starts [no-such-claim-999]\nmetadata:\n  version: \"1\"\n  tags:\n    - net\n---\nIt starts with a handshake [handshake-001].\n")
+        code, out, _ = self.render()
+        self.assertEqual(code, 1)
+        self.assertIn("unknown_claim:no-such-claim-999", out)
+        self.write("---\nname: tcp\ndescription: How TCP starts\n---\nIt starts with a handshake [handshake-001].\n")
+        self.assertEqual(self.render()[0], 0)
+        lines = [json.loads(line)["line"] for line in run(["prose", self.run_dir, str(self.doc)])[1].splitlines()]
+        self.assertEqual(lines, [5])
+
+    def test_a_block_between_two_rules_that_is_longer_than_front_matter_can_be_is_prose(self):
+        block = "".join(f"note: The window is {n} segments.\n" for n in range(1, 121))
+        self.write("---\n" + block + "---\nIt starts with a handshake [handshake-001].\n")
+        packets = [json.loads(line) for line in run(["prose", self.run_dir, str(self.doc)])[1].splitlines()]
+        self.assertTrue(any("The window is 7 segments" in packet["text"] for packet in packets))
+        self.write("---\n" + block[:2000] + "---\nIt starts with a handshake [handshake-001].\n")
+        packets = [json.loads(line) for line in run(["prose", self.run_dir, str(self.doc)])[1].splitlines()]
+        self.assertEqual([packet["cited"][0]["id"] for packet in packets], ["handshake-001"])
+
+    def test_a_heading_needs_a_space_after_its_hashes(self):
+        self.write("# Title\n\n  ## Indented heading\n\n#hashtag is a paragraph and 99 items [handshake-001]\n")
+        lines = [json.loads(line)["line"] for line in run(["prose", self.run_dir, str(self.doc)])[1].splitlines()]
+        self.assertEqual(lines, [5])
 
     def appendix_of_this_run(self):
         self.write("It starts with a handshake [handshake-001].\n")
@@ -1834,6 +1983,104 @@ class Finish(Base):
         self.assertFalse(lock.exists())
         self.assertEqual(len((self.root / "research" / "INDEX.md").read_text(encoding="utf-8").splitlines()), 3)
 
+    def test_a_concept_whose_claims_are_all_about_a_neighbor_has_no_claim_of_its_own(self):
+        self.three_origin_run()
+        rows = [json.loads(line) for line in (Path(self.run_dir) / "claims" / "handshake.jsonl").read_text(encoding="utf-8").splitlines()]
+        for row in rows:
+            row["scope"] = "adjacent"
+        self.write_claims(rows)
+        self.approve()
+        code, _, err = self.finish()
+        self.assertEqual(code, 2)
+        self.assertIn("a claim marked adjacent does not count", err)
+        code, _, err = self.finish("--drop-empty")
+        self.assertEqual(code, 2)
+        self.assertIn("no planned concept has a claim of its own", err)
+        self.assertEqual(self.manifest()["status"], "in-progress")
+        per, _ = g.concept_stats(self.run_dir, g.load_manifest(self.run_dir), g.load_sources(self.run_dir))
+        self.assertEqual((per["handshake"]["claims"], len(per["handshake"]["origins"]), per["handshake"]["primary"]), (0, 0, 0))
+
+    def test_drop_empty_adds_to_the_concepts_that_concept_drop_recorded(self):
+        self.init(concepts="Handshake,Windowing,Teardown")
+        run(["concept", "drop", self.run_dir, "Teardown"])
+        source = self.add_source()
+        self.write_claims([self.claim(source)])
+        self.approve()
+        self.assertEqual(self.finish("--drop-empty", "--waive-floor", "one source in the test")[0], 0)
+        self.assertEqual(self.manifest()["dropped_concepts"], ["Teardown", "Windowing"])
+
+    def test_a_fresh_lock_is_respected_and_nothing_is_written_while_it_is_held(self):
+        self.init()
+        lock = self.root / "research" / "INDEX.md.lock"
+        lock.write_text("", encoding="utf-8")
+        g.INDEX_LOCK_WAIT = 0.3
+        self.addCleanup(setattr, g, "INDEX_LOCK_WAIT", 15.0)
+        started = time.monotonic()
+        code, _, err = run(["finish", self.run_dir, "--status", "BLOCKED"])
+        self.assertEqual(code, 2)
+        self.assertIn("is held by another", err)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(self.manifest()["status"], "in-progress")
+        self.assertFalse((self.root / "research" / "INDEX.md").exists())
+        self.assertTrue(lock.exists())
+
+    def test_a_lock_that_cannot_be_removed_ends_with_a_message_and_not_in_a_loop(self):
+        self.init()
+        lock = self.root / "research" / "INDEX.md.lock"
+        lock.mkdir()
+        old = time.time() - 3600
+        os.utime(lock, (old, old))
+        g.INDEX_LOCK_WAIT = 0.5
+        self.addCleanup(setattr, g, "INDEX_LOCK_WAIT", 15.0)
+        started = time.monotonic()
+        code, _, err = run(["finish", self.run_dir, "--status", "BLOCKED"])
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertIn(code, (0, 2))
+        self.assertNotIn("unexpected", err)
+
+    def test_a_lock_that_is_dated_in_the_future_goes_stale_too(self):
+        self.init()
+        lock = self.root / "research" / "INDEX.md.lock"
+        lock.write_text("", encoding="utf-8")
+        later = time.time() + 7200
+        os.utime(lock, (later, later))
+        self.assertEqual(run(["finish", self.run_dir, "--status", "BLOCKED"])[0], 0)
+        self.assertFalse(lock.exists())
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "a folder cannot be made unwritable for this user")
+    def test_a_folder_that_cannot_be_written_ends_with_a_message_and_leaves_the_manifest_alone(self):
+        self.init()
+        folder = self.root / "research"
+        os.chmod(folder, 0o555)
+        self.addCleanup(os.chmod, folder, 0o755)
+        started = time.monotonic()
+        code, _, err = run(["finish", self.run_dir, "--status", "BLOCKED"])
+        self.assertEqual(code, 2)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertNotIn("unexpected", err)
+        self.assertEqual(self.manifest()["status"], "in-progress")
+
+    def test_the_index_lock_lets_one_thread_in_at_a_time(self):
+        import threading
+
+        index = self.root / "research" / "INDEX.md"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        inside = {"now": 0, "most": 0}
+
+        def work():
+            with g._index_lock(index):
+                inside["now"] += 1
+                inside["most"] = max(inside["most"], inside["now"])
+                time.sleep(0.01)
+                inside["now"] -= 1
+
+        threads = [threading.Thread(target=work) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+        self.assertEqual(inside["most"], 1)
+
     def test_finishing_twice_keeps_one_index_row(self):
         self.init()
         run(["finish", self.run_dir, "--status", "BLOCKED"])
@@ -1934,6 +2181,46 @@ class Robustness(Base):
         text.write_text("damaged", encoding="utf-8")
         self.assertIn("text restored", json.loads(run(["source", "add", self.run_dir, "--fetch", str(path), "--tier", "docs"])[1])["updated"])
         self.assertEqual(self.gate()[0], 0)
+
+    def test_a_claim_with_an_address_that_cannot_be_parsed_fails_alone_and_stops_nothing(self):
+        source_id = self.prepared()
+        broken = self.claim(source_id, url="http://[::1")
+        good = self.claim(source_id, number=2, statement="A second fact stands here.", quote="The protocol establishes a connection")
+        self.write_claims([broken, good])
+        code, report, _ = self.gate()
+        self.assertEqual(code, 1)
+        self.assertEqual(list(self.errors(report)), ["handshake-001"])
+        for argv in (["list"], ["review"], ["rounds"], ["status"], ["gate", "--final"]):
+            code, _, err = run([argv[0], self.run_dir, *argv[1:]])
+            self.assertIn(code, (0, 1), argv)
+            self.assertNotIn("unexpected", err)
+        path = self.root / "f.json"
+        path.write_text(json.dumps(fetch_json(PAGE, "http://[::1")), encoding="utf-8")
+        code, _, err = run(["source", "add", self.run_dir, "--fetch", str(path), "--tier", "docs"])
+        self.assertEqual(code, 2)
+        self.assertNotIn("unexpected", err)
+        self.assertEqual(g.origin_of("http://[::1"), "")
+
+    def test_a_lone_surrogate_fails_the_claim_and_every_command_runs_on_a_real_pipe(self):
+        source_id = self.prepared()
+        self.write_claims([self.claim(source_id, statement="x \ud800 TCP establishes it")])
+        code, report, _ = self.gate()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.errors(report), {"handshake-001": ["invalid_text"]})
+        script = Path(__file__).with_name("dr_gate.py")
+        environment = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        for argv in (["list"], ["review"], ["rounds"], ["status"]):
+            done = subprocess.run([sys.executable, "-I", str(script), argv[0], self.run_dir, *argv[1:]], capture_output=True, env=environment, timeout=60)
+            self.assertIn(done.returncode, (0, 1), argv)
+            self.assertNotIn(b"Traceback", done.stderr, argv)
+            self.assertNotIn(b"unexpected", done.stderr, argv)
+
+    def test_an_id_is_ascii_and_ends_where_it_ends(self):
+        source_id = self.prepared()
+        for bad in ("handshake-001\n", "handshake-\uff10\uff10\uff11", "Handshake-001", "handshake-0011"):
+            self.write_claims([self.claim(source_id, id=bad)])
+            code, report, _ = self.gate()
+            self.assertEqual(code, 1, repr(bad))
 
     def test_a_lone_surrogate_in_a_claim_does_not_stop_any_command(self):
         source_id = self.prepared()

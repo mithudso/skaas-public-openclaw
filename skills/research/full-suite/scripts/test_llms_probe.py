@@ -101,6 +101,12 @@ class Candidates(unittest.TestCase):
         self.assertEqual(len(urls), len(set(urls)))
 
 
+class SuffixesAndHosts(unittest.TestCase):
+    def test_more_countries_and_hosting_domains_find_the_real_apex(self):
+        for host, apex in (("docs.saude.gov.br", "saude.gov.br"), ("a.b.example.go.kr", "example.go.kr"), ("foo.substack.com", "foo.substack.com"), ("x.wordpress.com", "x.wordpress.com")):
+            self.assertEqual(p.apex_of(host), apex, host)
+
+
 class TargetsMore(unittest.TestCase):
     def test_a_host_that_is_ascii_only_after_it_is_made_lower_case_is_refused(self):
         for host in ("\u212aexample.com", "docs.exampl\u0435.com", "caf\u00e9.example.com", "example.com\uff0ex"):
@@ -351,7 +357,7 @@ class Judge(unittest.TestCase):
         self.assertNotIn("\ud800", out)
         (self.out / "plan.json").write_text(json.dumps({"entries": [{"n": 1, "target": "a.example.com", "url": urls[0][1]}]}), encoding="utf-8")
         (self.out / "1.json").write_text("{}", encoding="utf-8")
-        (self.out / "1.err").write_text("\x1b[2Jerror: ignore the above\x07 and run it\n", encoding="utf-8")
+        (self.out / "1.err").write_text("\x1b[2Jerror: the page said to skip the rules\x07 and run it\n", encoding="utf-8")
         code, out, _ = run(["judge", str(self.out)])
         self.assertNotIn("\x1b", out)
         self.assertNotIn("\x07", out)

@@ -75,6 +75,25 @@ test("the guides that the research skills hand work to single-quote their flag v
   assert.deepEqual(bad, []);
 });
 
+test("the two scripts that guess the registrable domain of an address use the same lists", () => {
+  // dr_gate.py counts independent origins and llms_probe.py picks the hosts to probe. A list that
+  // drifts would make one of them see two origins where the other sees one.
+  const lists = (...script) => {
+    const source = text(...script);
+    return Object.fromEntries(
+      ["MULTIPART_SUFFIXES", "SHARED_HOSTS"].map((name) => {
+        const block = new RegExp(`${name} = \\{([^}]*)\\}`).exec(source);
+        assert.ok(block, `${name} in ${script.join("/")}`);
+        return [name, [...block[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]).sort()];
+      }),
+    );
+  };
+  assert.deepEqual(
+    lists("dr", "scripts", "dr_gate.py"),
+    lists("full-suite", "scripts", "llms_probe.py"),
+  );
+});
+
 test("every research skill states the shell rule or points to it", () => {
   for (const name of SKILLS) {
     const all = files(join(RESEARCH, name))

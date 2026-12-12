@@ -170,6 +170,19 @@ class ApplyAndCheck(Base):
             os.umask(old)
         self.assertEqual(Path(path).stat().st_mode & 0o044, 0o044)
 
+    def test_apply_refuses_to_write_a_number_that_json_cannot_hold(self):
+        path = self.scores(self.example())
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        document["rows"][0]["extra"] = 12345
+        text = json.dumps(document).replace("12345", "1e999")  # a number that Python reads as infinity
+        Path(path).write_text(text, encoding="utf-8")
+        before = Path(path).read_text(encoding="utf-8")
+        code, _, err = run(["apply", path])
+        self.assertEqual(code, 2)
+        self.assertIn("not a finite number", err)
+        self.assertEqual(Path(path).read_text(encoding="utf-8"), before)
+        self.assertEqual([item.name for item in Path(path).parent.iterdir()], ["scores.json"])
+
     def test_a_score_that_is_not_a_number_is_refused_whatever_the_form(self):
         for token in ("NaN", "Infinity", "-Infinity"):
             path = self.root / "scores.json"
@@ -435,6 +448,25 @@ class Lock(Base):
         code, out, _ = run(["lock", str(run_dir), "--holder", "other", "--renew"])
         self.assertEqual(code, 1)
         self.assertIn("not yours to renew", out)
+
+    def test_a_label_is_never_cut_or_cleaned_so_that_two_labels_cannot_become_one(self):
+        run_dir = self.root / "cfe-x"
+        first = "s" * 120
+        self.assertEqual(run(["lock", str(run_dir), "--holder", first])[0], 0)
+        for label in ("s" * 121, "a\x07b", "a\u200bb", "a\x00b"):
+            code, _, err = run(["lock", str(run_dir), "--holder", label])
+            self.assertEqual(code, 2, repr(label))
+            self.assertIn("--holder needs a label", err)
+        code, _, err = run(["lock", str(run_dir), "--holder", first + "x"])
+        self.assertEqual(code, 2)
+        self.assertEqual(run(["lock", str(run_dir), "--holder", "t" * 120])[0], 1)
+
+    def test_a_session_that_asks_again_is_told_how_to_renew(self):
+        run_dir = self.root / "cfe-x"
+        run(["lock", str(run_dir), "--holder", "me"])
+        out = run(["lock", str(run_dir), "--holder", "me"])[1]
+        self.assertIn("renew it with --renew", out)
+        self.assertNotIn("renew it with --renew", run(["lock", str(run_dir), "--holder", "other"])[1])
 
     def test_a_lock_that_is_gone_cannot_be_renewed(self):
         run_dir = self.root / "cfe-x"

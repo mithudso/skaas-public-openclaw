@@ -24,6 +24,7 @@ action that is refused. Python 3.9 or later.
 from __future__ import annotations
 
 import argparse
+import array
 import bisect
 import contextlib
 import datetime as dt
@@ -61,10 +62,11 @@ MAX_QUOTE_CHARS = 1500
 MAX_BODY_CHARS = 4_000_000
 SHORT_BODY_CHARS = 200
 
-ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*-\d{3}$")
-_ID = r"[a-z0-9]+(?:-[a-z0-9]+)*-\d{3}"
+ID_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{3}")
+_ID = r"[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{3}"
 TAG_RE = re.compile(r"\[(" + _ID + r"(?:\s*,\s*" + _ID + r")*)\]")
 SOURCE_ID_RE = re.compile(r"^s-[0-9a-f]{10}$")
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
 DATE_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?")
 MAX_THROUGH = 1000
 APPENDIX_TITLE = "# Claims and their sources"
@@ -106,7 +108,7 @@ for _c in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212):
     _FOLD[_c] = "-"
 for _c in (0x00A0, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A, 0x202F, 0x3000):
     _FOLD[_c] = " "
-for _c in (0x00AD, 0x200B, 0x200C, 0x200D, 0xFEFF):
+for _c in (0x00AD, 0x200B, 0x200C, 0x200D, 0xFEFF, 0x200E, 0x200F, 0x2060, 0xFE0F, 0x061C, *range(0x202A, 0x202F), *range(0x2066, 0x206A)):
     _FOLD[_c] = ""
 _FOLD[0x2026] = "..."
 
@@ -114,12 +116,12 @@ _FOLD[0x2026] = "..."
 # domains each subdomain belongs to a different owner.
 MULTIPART_SUFFIXES = {
     "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "edu.au", "gov.au", "asn.au", "id.au",
-    "co.jp", "or.jp", "ne.jp", "ac.jp", "go.jp", "co.nz", "ac.nz", "org.nz", "govt.nz", "com.br", "com.cn",
-    "org.cn", "net.cn", "edu.cn", "gov.cn", "co.in", "ac.in", "gov.in", "org.in", "net.in", "nic.in", "co.kr",
-    "com.mx", "com.tr", "co.za", "com.sg", "edu.sg", "org.sg", "gov.sg", "net.sg", "com.hk", "org.hk",
-    "edu.hk", "com.tw", "org.tw", "edu.tw", "co.id", "ac.id", "co.il", "org.il", "ac.il", "co.th", "ac.th",
-    "com.my", "edu.my", "com.ph", "com.ar", "com.co", "com.pe", "com.ua", "co.ke", "com.ng", "com.eg",
-    "com.sa", "com.vn",
+    "co.jp", "or.jp", "ne.jp", "ac.jp", "go.jp", "co.nz", "ac.nz", "org.nz", "govt.nz", "com.br", "gov.br",
+    "edu.br", "org.br", "net.br", "com.cn", "org.cn", "net.cn", "edu.cn", "gov.cn", "co.in", "ac.in", "gov.in",
+    "org.in", "net.in", "nic.in", "co.kr", "go.kr", "or.kr", "ac.kr", "com.mx", "com.tr", "co.za", "com.sg",
+    "edu.sg", "org.sg", "gov.sg", "net.sg", "com.hk", "org.hk", "edu.hk", "com.tw", "org.tw", "edu.tw",
+    "co.id", "ac.id", "co.il", "org.il", "ac.il", "co.th", "ac.th", "com.my", "edu.my", "com.ph", "com.ar",
+    "com.co", "com.pe", "com.ua", "co.ke", "com.ng", "com.eg", "com.sa", "com.vn",
 }
 SHARED_HOSTS = {
     "github.io", "gitlab.io", "readthedocs.io", "netlify.app", "vercel.app", "pages.dev",
@@ -234,6 +236,8 @@ def write_json(path: Path, value) -> None:
 
 
 _DASH_CODES = frozenset({0x2012, 0x2013, 0x2014, 0x2015, 0x2212})
+_INDEX_TYPE = "I" if array.array("I").itemsize >= 4 else "L"
+MAX_QUOTE_CANDIDATES = 2000
 # Scripts that put no spaces between words: a quote may start or end inside a run of these.
 _NO_SPACE_SCRIPTS = (
     (0x0E00, 0x0EFF),
@@ -247,11 +251,11 @@ _NO_SPACE_SCRIPTS = (
 )
 
 
-def fold_with_map(text: str) -> tuple[str, list[int], frozenset[int]]:
+def fold_with_map(text: str) -> tuple[str, "array.array", frozenset[int]]:
     """Folds a text. Returns the folded text, for each folded character the index of its source character,
     and the positions of the hyphens that were a dash (en dash, em dash, minus sign) in the source."""
     out: list[str] = []
-    index: list[int] = []
+    index = array.array(_INDEX_TYPE)
     dashes: set[int] = set()
     for position, char in enumerate(text):
         replacement = _FOLD.get(ord(char))
@@ -278,7 +282,7 @@ def quote_substance(quote: str) -> int:
 
 def _is_word_char(char: str) -> bool:
     """A letter, a digit or an underscore of a script that puts spaces between words."""
-    if not (char.isalnum() or char == "_"):
+    if not char or not (char.isalnum() or char == "_" or unicodedata.category(char).startswith("M")):
         return False
     code = ord(char)
     return not any(low <= code <= high for low, high in _NO_SPACE_SCRIPTS)
@@ -334,7 +338,9 @@ def find_quote(body: str | tuple, quote: str) -> tuple[int, int] | None:
     if not tokens:
         return None
     core = r"\s+".join(re.escape(token) for token in tokens)
-    for match in re.finditer(r"(?=(" + core + r"))", folded_body):
+    for tried, match in enumerate(re.finditer(r"(?=(" + core + r"))", folded_body)):
+        if tried >= MAX_QUOTE_CANDIDATES:
+            return None  # a quote that stands at thousands of places, none of them at a word edge, is not a quote
         start, end = match.start(1), match.end(1)
         if _edges_ok(folded_body, dashes, start, end, text[0], text[-1]):
             return index[start], index[end - 1] + 1
@@ -352,12 +358,25 @@ def unwrap(text: str) -> str | None:
     return text[start.end() : end]
 
 
+def _split_url(url: str):
+    """urlsplit, or None for an address that cannot be parsed (an IPv6 address without its closing bracket)."""
+    try:
+        return urlsplit(url)
+    except ValueError:
+        return None
+
+
 def origin_of(url: str) -> str:
     """The registrable domain of an address, approximated. A person judges independence."""
-    parts = urlsplit(url)
+    parts = _split_url(url)
+    if parts is None:
+        return ""
     if parts.scheme == "file":
         return "local-files"
-    host = (parts.hostname or "").lower().rstrip(".")
+    try:
+        host = (parts.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
     labels = host.split(".")
     if len(labels) < 2 or re.fullmatch(r"[\d.]+|[0-9a-f:]+", host):
         return host
@@ -370,19 +389,23 @@ def origin_of(url: str) -> str:
 
 
 def same_url(left: str, right: str) -> bool:
-    def norm(url: str) -> str:
-        parts = urlsplit(url.strip())
+    def norm(url: str):
+        parts = _split_url(url.strip())
+        if parts is None:
+            return None
         path = parts.path.rstrip("/")
         return f"{parts.scheme.lower()}://{(parts.netloc or '').lower()}{path}?{parts.query}"
 
-    return norm(left) == norm(right)
+    first, second = norm(left), norm(right)
+    return first is not None and first == second
 
 
 _MIXED = re.compile(r"(?<![\w.])[A-Za-z][A-Za-z0-9_]*\d[A-Za-z0-9_]*(?:\.\d+)*")
-_NUMERAL = re.compile(r"(?<![\w.])v?\d+(?:[.,]\d+)*")
+_EXTRAS = "\u00b2\u00b3\u00b9\u2070\u2074-\u2079\u2080-\u2089\u00bc-\u00be\u2150-\u215e"  # superscripts, subscripts, fractions
+_NUMERAL = re.compile(r"(?<![\w.])v?\d+(?:[.,]\d+)*[" + _EXTRAS + "]*")
 _HEX = re.compile(r"(?<![\w.])0[xX][0-9A-Fa-f]+(?!\w)")
 _EXPONENT = re.compile(r"(?<![\w.])\d+(?:\.\d+)?[eE][+-]?\d+(?!\w)")
-_SEMVER = re.compile(r"(?<![\w.])v?\d+\.\d+\.\d+(?:-[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*)?(?:\+[A-Za-z0-9.]+)?")
+_SEMVER = re.compile(r"(?<![\w.])v?\d+(?:\.\d+){2,}(?:-[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*|[A-Za-z]+\d*(?:\.[A-Za-z0-9]+)*)?(?:\+[A-Za-z0-9.]+)?")
 _SIGNED = re.compile(r"(?<![\w.)\]])[+-]\d+(?:[.,]\d+)*")
 _THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 
@@ -391,6 +414,7 @@ def figures_of(statement: str) -> list[str]:
     """What a statement states that must stand in its quote: backticked identifiers, words that
     mix letters and digits (IPv4, TLS1.3, k8s), and numbers, versions, signs, hex numbers and exponents."""
     found: list[str] = []
+    statement = folded(statement)  # a minus sign or a dash of typography is the sign of the plain text
     for match in re.finditer(r"`([^`\n]{1,80})`", statement):
         found.append(match.group(1))
     plain = re.sub(r"`[^`\n]*`", " ", statement)
@@ -414,10 +438,10 @@ def figure_in_quote(token: str, quote: str) -> bool:
     if _SIGNED.fullmatch(token):
         bare = _THOUSANDS.sub("", token)
         return re.search(r"(?<![\w.,])" + re.escape(bare) + r"(?!\d|[.,]\d)", _THOUSANDS.sub("", text)) is not None
-    if re.fullmatch(r"v?\d+(?:[.,]\d+)*", token):
-        # A number stands alone: 4 is not in 14 or in 4.5, and 10,000 is 10000, but 159 is not 1,5,9.
+    if _NUMERAL.fullmatch(token):
+        # A number stands alone: 4 is not in 14, in 4.5 or in -4, and 10,000 is 10000, but 159 is not 1,5,9.
         bare = _THOUSANDS.sub("", token.lstrip("v"))
-        return bool(re.search(r"(?<![\d.,])" + re.escape(bare) + r"(?!\d|[.,]\d)", _THOUSANDS.sub("", text)))
+        return bool(re.search(r"(?<![\d.,])(?<!(?<![\w.])[+-])" + re.escape(bare) + r"(?!\d|[.,]\d)", _THOUSANDS.sub("", text)))
     before = r"(?<!\w)" if re.match(r"\w", token) else ""
     after = r"(?!\w)" if re.search(r"\w$", token) else ""
     return re.search(before + re.escape(token) + after, text) is not None
@@ -627,7 +651,7 @@ def cmd_source_add(args) -> int:
             raise GateError("--url does not match the address that was fetched")
         final_url = pinned["final_url"] or url
     else:
-        if not args.url or urlsplit(args.url).scheme != "file":
+        if not args.url or getattr(_split_url(args.url), "scheme", None) != "file":
             raise GateError("--file pins a text that you hold: give --url 'file:<name>' (the origin is then local-files). A page of the web is pinned with --fetch, so that its text is the text of the page")
         try:
             body = read_text_exact(Path(args.file))
@@ -647,7 +671,7 @@ def cmd_source_add(args) -> int:
         url = args.url
         final_url = args.url
     body = unicodedata.normalize("NFC", pinned["body"])
-    if not url or urlsplit(url).scheme not in ("http", "https", "file"):
+    if not url or getattr(_split_url(url), "scheme", None) not in ("http", "https", "file"):
         raise GateError("the source address must be an http, https or file address")
     if not body.strip():
         raise GateError("the source text is empty")
@@ -845,7 +869,9 @@ def evaluate(run: str, final: bool, figures: str) -> dict:
                 errors.append(f"missing_field:{field}")
         if errors:
             continue
-        if not ID_RE.match(claim["id"]):
+        if _LONE_SURROGATE.search(json.dumps(claim, ensure_ascii=False)):
+            errors.append("invalid_text")
+        if not ID_RE.fullmatch(claim["id"]):
             errors.append("bad_id")
         if seen.get(claim["id"], 0) > 1:
             errors.append("duplicate_id")
@@ -1001,7 +1027,8 @@ def cmd_list(args) -> int:
         if args.failing and entry["ok"]:
             continue
         result = "ok" if entry["ok"] else "FAIL:" + ",".join(entry["errors"])
-        print(f"{entry['id']}\t{entry.get('round', 0)}\t{entry.get('scope', 'in')}\t{result}\t{' '.join(statements.get(entry['id'], '').split())}")
+        statement = _LONE_SURROGATE.sub("?", " ".join(statements.get(entry["id"], "").split()))
+        print(f"{entry['id']}\t{entry.get('round', 0)}\t{entry.get('scope', 'in')}\t{result}\t{statement}")
         shown += 1
     print(f"{shown} claim(s)", file=sys.stderr)
     return 0
@@ -1135,8 +1162,8 @@ def concept_stats(run: str, manifest: dict, sources: dict) -> tuple[dict, dict]:
     names = {item["slug"]: item["name"] for item in manifest.get("concepts", [])}
     per: dict[str, dict] = {slug: {"claims": 0, "integrity": 0, "supported": 0, "origins": set(), "primary": 0} for slug in names}
     for entry in final["claims"]:
-        if entry["id"] is None or "concept" not in entry:
-            continue
+        if entry["id"] is None or "concept" not in entry or entry.get("scope", "in") != "in":
+            continue  # a claim about a neighbor of the concept does not count toward the concept
         bucket = per.setdefault(slugify(entry["concept"]), {"claims": 0, "integrity": 0, "supported": 0, "origins": set(), "primary": 0})
         bucket["claims"] += 1
         if entry["id"] in ok_ids:
@@ -1231,22 +1258,35 @@ def cmd_concept_drop(args) -> int:
 
 
 SENTENCE_CAP = 400
+SHORT_LINE = 50
+MAX_PASSAGES_PER_CLAIM = 3
 _SENTENCE_BREAK = re.compile(
     r"(?<=[.!?])[\"')\]\u201d\u2019]*\s+"  # a point, a question mark or an exclamation mark, then a space
-    r"|(?<=[\u3002\uff01\uff1f\uff61\u061f\u0964\u0965])[\u300d\u300f\u201d\u2019\uff09)\]\"']*\s*"  # the same in Chinese, Japanese, Arabic, Hindi
-    r"|\n[ \t]*\n\s*"  # a blank line
-    r"|\n(?=[ \t]*(?:[-*+\u2022][ \t]|\d{1,3}[.)][ \t]|\||#{1,6}[ \t]))"  # before a list item, a table row or a heading
+    r"|(?<=[\u3002\uff01\uff1f\uff61\u061f\u06d4\u0589\u0964\u0965\u1362])[\u300d\u300f\u201d\u2019\uff09)\]\"']*\s*"  # the same in other scripts
+    r"|\r?\n[ \t]*\r?\n\s*"  # a blank line
+    r"|\r?\n(?=[ \t]*(?:[-*+\u2022][ \t]|\d{1,3}[.)][ \t]|\||#{1,6}[ \t]))"  # before a list item, a table row or a heading
 )
 
 
 def sentence_starts(body: str) -> list[int]:
     """Where each sentence of a text starts. A sentence ends at a point, a question mark or an exclamation mark
-    that is followed by a space, at the full stop of a language that has one, at a blank line, and before a list
-    item, a table row or a heading. A stretch of more than SENTENCE_CAP characters without any of these is cut."""
-    edges = [0]
+    that is followed by a space, at the full stop of a language that has one, at a blank line, after a line
+    shorter than SHORT_LINE characters (a title, an item, a row: a line that was wrapped is longer) or before a
+    line that does not start in lower case (a wrapped sentence goes on in lower case), and before a list item,
+    a table row or a heading. A stretch of more than SENTENCE_CAP characters without any of these
+    is cut."""
+    found = {0}
     for match in _SENTENCE_BREAK.finditer(body):
-        if edges[-1] < match.end() < len(body):
-            edges.append(match.end())
+        if 0 < match.end() < len(body):
+            found.add(match.end())
+    line_start = 0
+    for match in re.finditer(r"\n", body):
+        after = body[match.end() : match.end() + 40].lstrip(" \t")
+        # A line break ends a sentence when the line was short, or when the next line does not go on in lower case.
+        if match.end() < len(body) and (match.start() - line_start < SHORT_LINE or (after and not after[0].islower())):
+            found.add(match.end())
+        line_start = match.end()
+    edges = sorted(found)
     edges.append(len(body))
     starts: list[int] = []
     for low, high in zip(edges, edges[1:]):
@@ -1325,7 +1365,8 @@ def cmd_rounds(args) -> int:
             unseen = reached - used.get(key, set())
             if unseen:
                 fresh_claims += 1
-                fresh_units.setdefault(key, set()).update(unseen)
+                # One claim states one thing: it can stand on a few sentences, not on every row of a table.
+                fresh_units.setdefault(key, set()).update(sorted(unseen)[:MAX_PASSAGES_PER_CLAIM])
             else:
                 reused += 1
         for key, reached in round_units:
@@ -1346,6 +1387,7 @@ def cmd_rounds(args) -> int:
         )
     researched = {slugify(entry["concept"]) for entry in passing}
     waiting = [item["name"] for item in manifest.get("concepts", []) if item["slug"] not in researched]
+    failing = sum(1 for entry in report["claims"] if not entry["ok"])
     tail = rows[-args.consecutive :] if len(rows) > args.consecutive else []
 
     def breached(window: list[dict]) -> bool:
@@ -1356,11 +1398,12 @@ def cmd_rounds(args) -> int:
         len(tail) == args.consecutive
         and total >= args.min_passages
         and not waiting
+        and not failing
         and all(item["rate"] < args.threshold and item["new_child_concepts"] == 0 for item in tail)
     )
     verdict = "BOUNDARY-BREACH" if breach else ("SATURATED" if quiet else "CONTINUE")
     if args.json:
-        print(json.dumps({"rounds": rows, "threshold": args.threshold, "consecutive": args.consecutive, "min_passages": args.min_passages, "unresearched_concepts": waiting, "verdict": verdict}, indent=2))
+        print(json.dumps({"rounds": rows, "threshold": args.threshold, "consecutive": args.consecutive, "min_passages": args.min_passages, "unresearched_concepts": waiting, "claims_failing_the_gate": failing, "verdict": verdict}, indent=2))
     else:
         print(f"{'round':>5} {'new':>5} {'claims':>6} {'reused':>6} {'adjacent':>8} {'total':>6} {'rate':>7} {'new concepts':>12}")
         for item in rows:
@@ -1375,6 +1418,8 @@ def cmd_rounds(args) -> int:
             notes.append(f"needs {args.min_passages} passages in all, has {total}")
         if waiting:
             notes.append(f"planned concepts without a claim: {', '.join(waiting)}; research them, or take them out of the plan with `concept drop`")
+        if failing:
+            notes.append(f"{failing} claim(s) fail the gate and are not counted: fix or drop them first")
         print(f"{verdict}: last {args.consecutive} rounds under rate {args.threshold}" + ("" if args.ignore_concepts else " with no new concept") + (f" ({'; '.join(notes)})" if notes else ""))
         print("new = sentences of the saved text that no earlier round reached (the rate counts these); claims = claims on them; reused = claims on sentences that were already reached; adjacent = about a neighbor of the concept")
     return 0
@@ -1437,12 +1482,24 @@ _NUMBER = re.compile(r"(?<![A-Za-z0-9_.])\d+(?:[.,]\d+)*(?![A-Za-z0-9_])")
 _ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)])\s+")
 
 
+_FRONT_LINE = re.compile(r"[ \t]*|[A-Za-z_][\w.-]*[ \t]*:(?:[ \t].*)?|[ \t]+\S.*|-(?:[ \t].*)?")
+_HEADING = re.compile(r" {0,3}#{1,6}(?:[ \t].*)?")
+
+
 def _front_matter_end(lines: list[str]) -> int:
-    """The index of the first line after the front matter, or 0 when the text has none."""
-    if lines and lines[0].strip() == "---":
-        for number, line in enumerate(lines[1:], 1):
-            if line.strip() == "---":
-                return number + 1
+    """The index of the first line after the front matter, or 0 when the text has none.
+
+    Front matter opens on the first line with `---` and closes with the next `---` within 100 lines, and every line
+    in between is a `key: value` line, an indented line, a list line or blank. Anything else is not front matter,
+    so that a stray rule can not hide the text between two rules."""
+    if not lines or lines[0].strip() != "---":
+        return 0
+    for number in range(1, min(len(lines), 101)):
+        line = lines[number]
+        if line.strip() == "---":
+            return number + 1
+        if not _FRONT_LINE.fullmatch(line):
+            return 0
     return 0
 
 
@@ -1474,6 +1531,8 @@ def headings_and_code(text: str) -> list[tuple[int, str]]:
     lines = split_lines(text)
     markers, _ = _fences(lines, _front_matter_end(lines))
     found: list[tuple[int, str]] = []
+    if _front_matter_end(lines):
+        found.append((2, "\n".join(lines[1 : _front_matter_end(lines) - 1])))  # metadata: no claim, but an id in it is real
     block: list[str] = []
     first = 0
     inside = False
@@ -1488,7 +1547,7 @@ def headings_and_code(text: str) -> list[tuple[int, str]]:
             inside = not inside
         elif inside:
             block.append(line)
-        elif line.lstrip().startswith("#"):
+        elif _HEADING.fullmatch(line):
             found.append((number + 1, line.lstrip("# ").strip()))
     return found
 
@@ -1518,7 +1577,7 @@ def paragraphs(text: str, split_items: bool = True) -> list[tuple[int, str]]:
         if number == stray:
             close()  # a fence that never closes is no block: the line is dropped and the text after it stays prose
             continue
-        if inside or not line.strip() or line.lstrip().startswith("#") or re.fullmatch(r"[\s|:-]+", line):
+        if inside or not line.strip() or _HEADING.fullmatch(line) or re.fullmatch(r"[\s|:-]+", line):
             close()
             continue
         if split_items and (_ITEM.match(line) or line.lstrip().startswith("|")):
@@ -1674,35 +1733,54 @@ def cmd_render(args) -> int:
 # ---------------------------------------------------------------------------------------
 
 
+INDEX_LOCK_WAIT = 15.0
+
+
 @contextlib.contextmanager
 def _index_lock(index: Path):
-    """Holds a lock file beside the index while one `finish` reads and rewrites it, so that two sessions
-    that close runs at the same time do not lose each other's row."""
+    """Holds a lock file beside the index while one `finish` writes the manifest and rewrites the index, so
+    that two sessions that close runs at the same time do not lose each other's row. A lock that nobody has
+    touched for a minute is a left-over of a session that died: it is moved aside, and what was moved must be
+    the file that was looked at."""
     index.parent.mkdir(parents=True, exist_ok=True)
     lock = index.with_name(index.name + ".lock")
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + INDEX_LOCK_WAIT
     while True:
+        if time.monotonic() > deadline:
+            raise GateError(f"{lock} is held by another `finish` (or cannot be removed): try again in a moment")
         try:
             descriptor = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
             os.close(descriptor)
             break
         except FileExistsError:
+            pass
+        except OSError as error:
+            raise GateError(f"cannot take the lock {lock}: {error}") from error
+        try:
+            seen = os.lstat(lock)
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            raise GateError(f"cannot read the lock {lock}: {error}") from error
+        if abs(time.time() - seen.st_mtime) > 60:
+            aside = lock.with_name(f"{lock.name}.stale-{time.time_ns()}-{os.getpid()}")
             try:
-                seen = lock.stat()
+                os.rename(lock, aside)
+                moved = os.lstat(aside)
             except OSError:
+                time.sleep(0.05)
                 continue
-            if time.time() - seen.st_mtime > 60:
-                # A lock that nobody has touched for a minute is a left-over of a session that died.
+            if (moved.st_ino, moved.st_mtime_ns) != (seen.st_ino, seen.st_mtime_ns):
                 try:
-                    current = lock.stat()
-                    if (current.st_ino, current.st_mtime_ns) == (seen.st_ino, seen.st_mtime_ns):
-                        os.unlink(lock)
+                    os.link(aside, lock)  # a lock that another session had just made: put it back
                 except OSError:
                     pass
-                continue
-            if time.monotonic() > deadline:
-                raise GateError(f"{lock} is held by another `finish`: try again in a moment")
-            time.sleep(0.05)
+            try:
+                os.unlink(aside)
+            except OSError:
+                pass
+            continue
+        time.sleep(0.05)
     try:
         yield
     finally:
@@ -1732,7 +1810,7 @@ def cmd_finish(args) -> int:
             print_report(report)
             raise GateError("the final gate does not pass, so the run cannot be COMPLETED")
         passing = [entry for entry in report["claims"] if entry["ok"]]
-        covered = {slugify(entry["concept"]) for entry in passing}
+        covered = {slugify(entry["concept"]) for entry in passing if entry.get("scope", "in") == "in"}
         planned = {item["slug"] for item in manifest.get("concepts", [])}
         stray = sorted({entry["concept"] for entry in passing if slugify(entry["concept"]) not in planned})
         if stray:
@@ -1740,10 +1818,12 @@ def cmd_finish(args) -> int:
         empty = [item for item in manifest.get("concepts", []) if item["slug"] not in covered]
         if empty and not args.drop_empty:
             names = ", ".join(item["name"] for item in empty)
-            raise GateError(f"no claim has passed for: {names}. Research them, finish as BUDGET_EXHAUSTED, or pass --drop-empty to take them out of the plan and list them as dropped")
+            raise GateError(f"no claim has passed for: {names} (a claim marked adjacent does not count). Research them, finish as BUDGET_EXHAUSTED, or pass --drop-empty to take them out of the plan and list them as dropped")
         if empty:
             manifest["concepts"] = [item for item in manifest["concepts"] if item["slug"] in covered]
-            manifest["dropped_concepts"] = [item["name"] for item in empty]
+            manifest["dropped_concepts"] = [*manifest.get("dropped_concepts", []), *[item["name"] for item in empty]]
+        if not manifest.get("concepts"):
+            raise GateError("no planned concept has a claim of its own (a claim marked adjacent does not count), so the run cannot be COMPLETED: finish it as INSUFFICIENT-AUTHORITY or BUDGET_EXHAUSTED")
         per, _ = concept_stats(args.run, manifest, load_sources(args.run))
         floor = (manifest.get("depth_contract") or DEPTHS[manifest["depth"]])["sources_per_concept"]
         below = [item["name"] for item in manifest["concepts"] if len(per[item["slug"]]["origins"]) < floor or per[item["slug"]]["primary"] < 1]
@@ -1771,31 +1851,31 @@ def cmd_finish(args) -> int:
         if bool(prose_by) == bool(no_prose):
             raise GateError("say who reviewed the prose: --prose-reviewed 'label' (the reviewer of `prose` packets), or --no-prose 'reason' when the run has no prose, but not both")
         manifest["prose"] = {"reviewed_by": prose_by} if prose_by else {"reviewed_by": None, "reason": no_prose}
-    manifest.update(
-        {
-            "status": args.status,
-            "finished_at": now(),
-            "updated_at": now(),
-            "minutes": args.minutes,
-            "agents": args.agents,
-            "stop_reason": args.stop_reason or "",
-            "skill": args.skill or manifest.get("skill"),
-        }
-    )
-    write_json(paths["manifest"], manifest)
-    claims = len([row for row in load_claims(args.run) if row["claim"]])
     index = paths["base"].parent / "INDEX.md"
-    header = "| date | slug | topic | status | concepts | claims | skill |\n| --- | --- | --- | --- | --- | --- | --- |\n"
-    row = "| {date} | {slug} | {topic} | {status} | {concepts} | {claims} | {skill} |".format(
-        date=now()[:10],
-        slug=_cell(manifest["slug"]),
-        topic=_cell(manifest["topic"]),
-        status=args.status,
-        concepts=len(manifest.get("concepts", [])),
-        claims=claims,
-        skill=_cell(manifest.get("skill") or ""),
-    )
     with _index_lock(index):
+        manifest.update(
+            {
+                "status": args.status,
+                "finished_at": now(),
+                "updated_at": now(),
+                "minutes": args.minutes,
+                "agents": args.agents,
+                "stop_reason": args.stop_reason or "",
+                "skill": args.skill or manifest.get("skill"),
+            }
+        )
+        write_json(paths["manifest"], manifest)
+        claims = len([row for row in load_claims(args.run) if row["claim"]])
+        header = "| date | slug | topic | status | concepts | claims | skill |\n| --- | --- | --- | --- | --- | --- | --- |\n"
+        row = "| {date} | {slug} | {topic} | {status} | {concepts} | {claims} | {skill} |".format(
+            date=now()[:10],
+            slug=_cell(manifest["slug"]),
+            topic=_cell(manifest["topic"]),
+            status=args.status,
+            concepts=len(manifest.get("concepts", [])),
+            claims=claims,
+            skill=_cell(manifest.get("skill") or ""),
+        )
         try:
             existing = split_lines(read_text_exact(index)) if index.is_file() else []
         except (OSError, ValueError) as error:

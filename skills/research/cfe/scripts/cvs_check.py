@@ -72,12 +72,18 @@ def write_scores(path: str, document: dict) -> None:
     descriptor, temporary = tempfile.mkstemp(dir=str(target.parent), prefix=".tmp-", suffix=".json")
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump(document, handle, indent=2, ensure_ascii=False)
+            json.dump(document, handle, indent=2, ensure_ascii=False, allow_nan=False)
             handle.write("\n")
         mask = os.umask(0)
         os.umask(mask)
         os.chmod(temporary, 0o666 & ~mask)  # readable like any other file of the run, not 0600 as mkstemp makes it
         os.replace(temporary, target)
+    except ValueError as error:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise UsageError(f"{path} would hold a value that is not a finite number: {error}") from error
     except BaseException:
         try:
             os.unlink(temporary)
@@ -353,11 +359,13 @@ def _read_lock(path: Path) -> dict:
 
 
 def _holder_of(text) -> str:
-    """A label for a session as one line of visible text."""
-    label = " ".join("".join(char for char in str(text or "") if char.isprintable() or char.isspace()).split())
-    if not label:
-        raise UsageError("--holder needs a label for this session, unique to it (for example its session id)")
-    return label[:120]
+    """A label for a session: visible characters on one line, at most 120 of them. A label is never cut or
+    cleaned, so that two different labels cannot become one."""
+    raw = str(text or "")
+    label = " ".join(raw.split())
+    if not label or len(label) > 120 or any(not (char.isprintable() or char == " ") for char in label):
+        raise UsageError("--holder needs a label of visible characters (at most 120), unique to this session (for example its session id)")
+    return label
 
 
 def _renew(path: Path, holder: str) -> int:
@@ -407,7 +415,8 @@ def cmd_lock(args) -> int:
         held_by = str(_read_lock(path).get("holder", "unknown"))
         hours = abs(time.time() - seen.st_mtime) / 3600
         if hours < args.stale_hours:
-            print(f"LOCK-HELD by {held_by} for {hours * 60:.0f} minutes; a lock older than {args.stale_hours:g} hours is taken over")
+            own = " If it is your own lock, renew it with --renew." if held_by == holder else ""
+            print(f"LOCK-HELD by {held_by} for {hours * 60:.0f} minutes; a lock older than {args.stale_hours:g} hours is taken over.{own}")
             return 1
         aside = path.with_name(f"LOCK.stale-{time.time_ns()}-{os.getpid()}")
         try:

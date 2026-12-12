@@ -38,15 +38,18 @@ OUT_RE = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 WRAP_START_RE = re.compile(r'<<<EXTERNAL_UNTRUSTED_CONTENT id="([0-9a-f]{8,64})">>>\nSource: [^\n]*\n---\n')
 MULTIPART_SUFFIXES = {
     "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "edu.au", "gov.au", "asn.au", "id.au",
-    "co.jp", "or.jp", "ne.jp", "ac.jp", "go.jp", "co.nz", "ac.nz", "org.nz", "govt.nz", "com.br", "com.cn",
-    "org.cn", "net.cn", "edu.cn", "gov.cn", "co.in", "ac.in", "gov.in", "org.in", "net.in", "nic.in", "co.kr",
-    "com.mx", "com.tr", "co.za", "com.sg", "edu.sg", "org.sg", "gov.sg", "net.sg", "com.hk", "org.hk",
-    "edu.hk", "com.tw", "org.tw", "edu.tw", "co.id", "ac.id", "co.il", "org.il", "ac.il", "co.th", "ac.th",
-    "com.my", "edu.my", "com.ph", "com.ar", "com.co", "com.pe", "com.ua", "co.ke", "com.ng", "com.eg",
-    "com.sa", "com.vn",
+    "co.jp", "or.jp", "ne.jp", "ac.jp", "go.jp", "co.nz", "ac.nz", "org.nz", "govt.nz", "com.br", "gov.br",
+    "edu.br", "org.br", "net.br", "com.cn", "org.cn", "net.cn", "edu.cn", "gov.cn", "co.in", "ac.in", "gov.in",
+    "org.in", "net.in", "nic.in", "co.kr", "go.kr", "or.kr", "ac.kr", "com.mx", "com.tr", "co.za", "com.sg",
+    "edu.sg", "org.sg", "gov.sg", "net.sg", "com.hk", "org.hk", "edu.hk", "com.tw", "org.tw", "edu.tw",
+    "co.id", "ac.id", "co.il", "org.il", "ac.il", "co.th", "ac.th", "com.my", "edu.my", "com.ph", "com.ar",
+    "com.co", "com.pe", "com.ua", "co.ke", "com.ng", "com.eg", "com.sa", "com.vn",
 }
 MAX_BODY_CHARS = 1_000_000
-SHARED_HOSTS = {"github.io", "gitlab.io", "readthedocs.io", "netlify.app", "vercel.app", "pages.dev", "blogspot.com", "herokuapp.com"}
+SHARED_HOSTS = {
+    "github.io", "gitlab.io", "readthedocs.io", "netlify.app", "vercel.app", "pages.dev",
+    "blogspot.com", "wordpress.com", "substack.com", "medium.com", "herokuapp.com",
+}
 
 
 class UsageError(Exception):

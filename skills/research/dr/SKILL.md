@@ -69,7 +69,7 @@ Workers at once: 1 for `quick` (work inline), up to 4 otherwise. Every claim is 
 | `rounds <run> [--through N]` | new passages (sentences of the saved texts) per round; `SATURATED` after two quiet rounds on a base of 5 passages and no planned concept without a claim |
 | `render <run> <target>... [--appendix FILE]` | checks that the files (or folders) named cite only gated claims; writes the claims appendix |
 | `prose <run> <target>...` | prints every prose unit with the statements of the claims it cites, for a blind check that it says no more and leaves no fact uncited |
-| `finish <run> --status S` | closes the run and adds a row to `research/INDEX.md`. `COMPLETED` needs the final gate, a labelled reviewer on every verdict, a passing claim for every planned concept (or `--drop-empty`), the floor of origins and one primary claim from a fetched page for every concept (or `--waive-floor 'reason'`), and `--prose-reviewed 'label'` or `--no-prose 'reason'` |
+| `finish <run> --status S` | closes the run and adds a row to `research/INDEX.md`. `COMPLETED` needs the final gate, a labelled reviewer on every verdict, a passing claim of its own (not one marked adjacent) for every planned concept (or `--drop-empty`), the floor of origins and one primary claim from a fetched page for every concept (or `--waive-floor 'reason'`), and `--prose-reviewed 'label'` or `--no-prose 'reason'` |
 
 If `python3` is not available, the run cannot be gated. Say so and stop with `BLOCKED`: do not replace the gate with your own reading of the quotes.
 
