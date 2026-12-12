@@ -10,16 +10,18 @@ format you change before you change it. Do not write a format from memory.
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run lint`           | Checks every skill, hook, MCP entry and the manifest. Must pass.                                                                |
 | `npm test`               | Runs the tests in `test/`. Must pass.                                                                                           |
+| `npm run test:python`    | Runs the tests of the skills' helper scripts (`test_*.py` under `skills/`), one directory at a time. Must pass.                 |
 | `npm run screen`         | Looks for secrets and personal data with the built-in rules. Must find nothing.                                                 |
 | `npm run style`          | Checks the code style with Biome. `npm run format` applies it.                                                                  |
-| `npm run check`          | Runs the four commands above, one after the other.                                                                              |
+| `npm run check`          | Runs the five commands above, one after the other.                                                                              |
 | `npm run release:screen` | The screen with the maintainer's private lists and everything that git stores for a push. The maintainer runs it before a push. |
 
 No install step is needed: nothing here has a dependency. `npm run style` downloads Biome
-through `npx`. The first four commands also run for every push and pull request.
+through `npx`. The first five commands also run for every push and pull request.
 
-Some skills ship tests of their own helper scripts. The check for a push runs them all. Run
-the tests of one directory with `python3 -I -m unittest discover -s <directory> -p 'test_*.py' -q`.
+Some skills ship tests of their own helper scripts. `npm run test:python` runs them all, and so
+do `npm run check` and the check for a push; it needs Python 3 as `python3` or `python`. Run the
+tests of one directory with `python3 -I -m unittest discover -s <directory> -p 'test_*.py' -q`.
 
 ## Rules
 
