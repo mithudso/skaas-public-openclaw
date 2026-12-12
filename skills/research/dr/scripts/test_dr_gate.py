@@ -1804,7 +1804,7 @@ class Render(Base):
         self.assertEqual(self.render("--appendix", str(folder))[0], 2)
 
     def test_a_claim_id_that_is_almost_right_is_a_failure_and_not_silence(self):
-        for citation in ("[ALPHA-009]", "[handshake-9]", "[handshake-009, 010]", "[handshake-009; handshake-001]", "[ handshake-009 ]", "[handshake-009.]", "[handshake\u200b-009]", "[handshake\u00a0-009]", "[handshake-0091]"):
+        for citation in ("[HANDSHAKE-009]", "[see handshake-009]", "[handshake-9]", "[handshake-009, 010]", "[handshake-009; handshake-001]", "[ handshake-009 ]", "[handshake-009.]", "[handshake\u200b-009]", "[handshake\u00a0-009]", "[handshake-0091]"):
             self.write(f"It starts with a handshake [handshake-001] and {citation}.\n")
             code, out, _ = self.render()
             self.assertEqual(code, 1, citation)
@@ -1814,6 +1814,31 @@ class Render(Base):
         # what is not a citation stays alone: a link, a span of code, a bracket without a number
         self.write("It starts with a handshake [handshake-001], see [the RFC-9293](https://example.com/rfc) and `a[i-1]` and [a note].\n")
         self.assertEqual(self.render()[0], 0)
+
+    def test_brackets_that_hold_no_concept_of_the_run_are_left_alone(self):
+        ok = "It starts with a handshake [handshake-001]."
+        for name, text in (
+            ("a regex class in prose", f"{ok} A sequence number matches [0-9] and tags use [a-z0-9] only.\n"),
+            ("an index in prose", f"{ok} The buffer holds a[i-1] and b[n-1] entries.\n"),
+            ("an index in a block of code", f"{ok}\n\n```c\nx = buf[len-1];\nif (m[i-1] > 0) {{}}\n```\n"),
+            ("a regex in a block of code", f"{ok}\n\n```sh\ngrep '[0-9]' file\ngrep -E '[a-z0-9-]+' file\n```\n"),
+            ("a date and a range", f"{ok} The note [2024-01] and pages [10-15] cover it.\n"),
+            ("a standard and an id of no concept", f"{ok} See [RFC-793] and [ALPHA-009].\n"),
+            ("a longer slug and a longer token", f"{ok} See [net-handshake-1] and [handshake-1x].\n"),
+            ("a table cell", f"{ok}\n\n| pattern | meaning |\n| --- | --- |\n| [0-9] | a digit |\n"),
+            ("a list in front matter", f"---\nname: tcp\ndescription: How TCP starts\ntags: [net-1, tcp-2, HANDSHAKE-9]\n---\n{ok}\n"),
+            ("an id written wrongly in a block of code", f"{ok}\n\n```text\n[HANDSHAKE-009]\n```\n"),
+        ):
+            self.write(text)
+            code, out, _ = self.render()
+            self.assertEqual(code, 0, (name, out))
+            self.assertNotIn("malformed_citation", out, name)
+
+    def test_an_id_written_wrongly_in_a_heading_is_a_failure(self):
+        self.write("# TCP [HANDSHAKE-001]\n\nIt starts with a handshake [handshake-001].\n")
+        code, out, _ = self.render()
+        self.assertEqual(code, 1)
+        self.assertIn("malformed_citation:[HANDSHAKE-001]", out)
 
     def test_the_text_itself_has_to_cite_a_claim_and_not_a_comment_a_heading_or_code(self):
         for text in (

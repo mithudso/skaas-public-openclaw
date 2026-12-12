@@ -1610,18 +1610,31 @@ def untagged_figures(text: str) -> list[int]:
     return hits
 
 
-_CITATION_LIKE = re.compile(r"[a-z0-9]+(?:\s*-\s*[a-z0-9]+)*\s*-\s*[0-9]{1,4}\.?", re.I)
+_SPACED_HYPHEN = re.compile(r"\s*-\s*")
 
 
-def malformed_citations(block: str) -> list[str]:
-    """Bracketed text that looks like a claim id but that no claim has: a wrong case, a missing digit, a space or an
-    invisible character inside the brackets, a full stop after the id, or two ids split by a semicolon."""
+def near_id_pattern(slugs: set[str]):
+    """A pattern for the id of a claim of this run as a person might write it wrongly: a concept slug of the run,
+    a hyphen and one to four digits. None when the run has no concept."""
+    if not slugs:
+        return None
+    names = "|".join(re.escape(slug) for slug in sorted(slugs, key=len, reverse=True))
+    return re.compile(r"(?<![a-z0-9-])(?:" + names + r")-[0-9]{1,4}(?![a-z0-9-])")
+
+
+def malformed_citations(block: str, near) -> list[str]:
+    """Bracketed text that nearly is the id of a claim of this run and that no tag matches: the wrong case, a missing
+    or an extra digit, a space or an invisible character inside the brackets, a full stop after the id, two ids split
+    by a semicolon, or an id with other words around it. Only the concept slugs of the run count, so a regex class
+    ([0-9]), an index (a[i-1]), a range ([10-15]) or a standard ([RFC-793]) is left alone, and so is a span of code."""
+    if near is None:
+        return []
     found: list[str] = []
     plain = re.sub(r"`[^`\n]*`", " ", block)
     for match in re.finditer(r"\[([^\[\]]{1,120})\](?!\()", plain):
         if TAG_RE.fullmatch(match.group(0)):
             continue
-        if any(_CITATION_LIKE.fullmatch(part.strip()) for part in re.split(r"[,;]", folded(match.group(1)))):
+        if near.search(_SPACED_HYPHEN.sub("-", folded(match.group(1)).lower())):
             found.append(" ".join(match.group(0).split())[:60])
     return found
 
@@ -1675,6 +1688,9 @@ def cmd_render(args) -> int:
     for row in load_claims(args.run):
         if row["claim"] and isinstance(row["claim"].get("id"), str):
             by_id[row["claim"]["id"]] = row["claim"]
+    slugs = {item["slug"] for item in manifest.get("concepts", []) if isinstance(item, dict) and isinstance(item.get("slug"), str)}
+    slugs.update(claim_id.rsplit("-", 1)[0] for claim_id in by_id if re.fullmatch(_ID, claim_id))
+    near = near_id_pattern(slugs)
     known = _known_appendices(args.run)
     files = _markdown_files([Path(item) for item in args.targets], known)
     labels = _labels(files)
@@ -1711,9 +1727,12 @@ def cmd_render(args) -> int:
             prose_cited.update(_tags(block))  # an id that only a comment holds is not on the page
         # An id in a heading or in a code block has to be a real one, too, although neither is read as a claim.
         # A conflict is cited on both sides in one block: a paragraph, or the whole of a list or a table.
-        for line, block in [*paragraphs(text, split_items=False), *[unit[:2] for unit in headings_and_code(text)]]:
-            for bad in malformed_citations(block):
-                failures.append(f"{name_of}:{line}: malformed_citation:{bad}")
+        blocks = [(line, block, True) for line, block in paragraphs(text, split_items=False)]
+        blocks += [(unit[0], unit[1], unit[2] == "heading") for unit in headings_and_code(text)]
+        for line, block, is_prose in blocks:
+            if is_prose:  # code and front matter are not citations, so a near miss in them is not looked for
+                for bad in malformed_citations(block, near):
+                    failures.append(f"{name_of}:{line}: malformed_citation:{bad}")
             tags = _tags(block)
             for tag in tags:
                 cited.add(tag)
