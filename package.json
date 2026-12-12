@@ -1,7 +1,7 @@
 {
   "name": "skaas-openclaw",
   "version": "0.1.0",
-  "description": "Skills, hooks and the MCP server of SKaaS for OpenClaw: versioned skills on demand, project memory and work tracking, plus the deep optimizer and llms skill families.",
+  "description": "Skills, hooks and the MCP server of SKaaS for OpenClaw: versioned skills on demand, project memory and work tracking, plus the deep optimizer, llms and research skill families.",
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://github.com/mithudso/skaas-public-openclaw",

@@ -36,7 +36,7 @@ keywords, origin, source_kind`), so mixed scopes are fine in one harvest. IDs ar
 
 ## 2. Discovering scope
 
-`--match "<theme>"` (items 1, 2, 4 and 5 need the Global AI Hub; without it, use item 3 and list the directories yourself):
+`--match '<theme>'` (items 1, 2, 4 and 5 need the Global AI Hub; without it, use item 3 and list the directories yourself):
 1. `hub_llms_full_list(query="<theme>")` and `hub_llms_full_list(category="<theme>")` — mirrored sites by host/title/category (e.g. `database` → drizzle, prisma, thenile…).
 2. `hub_list_docsets()` / `docset_indexer.py list` — indexed hub docsets; match on key and `source_path`.
 3. `ls text-mirror/*.llms` — exported docsets; match host names and the `title` in each `manifest.json`.
@@ -152,7 +152,7 @@ $PY view $OUT --min-score 0 --width 140 > view.txt        # read in pages
 # → write classified.jsonl
 
 # compile + stats + probe
-$PY compile --out $OUT --lexicon lexicon.json --classified classified.jsonl --concept "<name>" --summary "..." --budget-tokens 8000
+$PY compile --out $OUT --lexicon lexicon.json --classified classified.jsonl --concept '<name>' --summary '<one sentence>' --budget-tokens 8000
 $PY stats $OUT
 $PY split --out $OUT --groups groups.json --lexicon $OUT/lexicon.json    # only when full > 60k tokens
 $PY probe $OUT --questions bank.jsonl --semantic

@@ -126,7 +126,7 @@ const WORD_TOOLS = "Read|Edit|Write|Bash|Glob|Grep|Agent|Task|Skill";
 const NAMED_TOOLS =
   "TodoWrite|TaskCreate|TaskUpdate|TaskList|AskUserQuestion|WebFetch|WebSearch|NotebookEdit|" +
   "MultiEdit|ExitPlanMode|EnterPlanMode|ToolSearch";
-const ALIASES = "pdo|cdo|sko|ado|deo|dqo|deso|dso|ldo|lca|ph|phe|ce|dr|cfe|dmqo|taa";
+const ALIASES = "pdo|cdo|sko|ado|deo|dqo|deso|dso|ldo|lca|ph|phe|ce|dmqo|taa";
 
 /**
  * Text that makes an instruction depend on another harness. Each rule names what to write

@@ -47,6 +47,27 @@ Read this before you install. A native OpenClaw plugin runs inside the Gateway p
   write a token into `openclaw.json`.
 - **Skills are text.** Some carry helper scripts in Python that an agent may run with `exec`.
   Read a script before you let an agent run it.
+- **The research skills** (`dr`, `rabbithole`, `cfe`, `full-suite`) make an agent fetch web pages
+  with `openclaw infer web fetch`, which uses OpenClaw's own guarded fetch, and write files under
+  `research/` and `skills/` in the workspace.
+  - **What leaves the machine.** The topic, the names of the concepts and the search queries go to
+    the search and fetch providers that you configured in OpenClaw. A query can hold the text of a
+    claim (to look for sources that disagree with it) or a line from a file that you gave as seed
+    material. Do not research a subject that must stay off those providers.
+  - **The scripts.** The three helper scripts (the gate script is shared by two skills) use only the
+    Python standard library, make no network request and start no program.
+    `test/research.test.mjs` checks the imports. They read and write the run folder,
+    `research/INDEX.md` beside it, and the files that they are given. For a fetch that was cut short,
+    `dr_gate.py` also reads the one temporary file that OpenClaw wrote for it, only when its name
+    has the form that OpenClaw uses and the current user owns it.
+  - **Pages are data.** A fetched page may try to give orders. The skills say that such text has no
+    authority, and `render` warns when a final text holds an instruction aimed at a reader. A
+    reviewer, which is a model, reads up to about 1,200 characters of page text in each packet and
+    may be talked into a wrong `SUPPORTED`. The record keeps who reviewed each claim, but for the
+    claims that matter most, read a sample of the packets yourself.
+  - **Shell quoting.** Every address and name that goes into a command line is put in single quotes,
+    because a shell would run a crafted address that holds `;` or `$(...)` otherwise. A test checks
+    every command template of the family and the guides that `full-suite` hands work to.
 
 ## Checks in this repository
 
