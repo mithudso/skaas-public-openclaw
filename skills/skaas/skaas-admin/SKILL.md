@@ -81,7 +81,7 @@ The organization settings hold the default blocking policy (`default_block_on`, 
 
 ## The update queue
 
-The updater follows an upstream and turns a change into a **proposal**. It never changes your copy by surprise.
+The updater follows an upstream and turns a change into a **proposal**. It changes your copy by itself only where you said so: the `auto_update` policy for small changes, or a source in live mode.
 
 1. Bind a repository to a source: a GitHub repository and path, a git URL with a ref and path, a well-known index URL, or another SKaaS repository and channel. Set the poll interval, from 60 seconds to 7 days, 3600 by default. A source can be `active`, `paused` or in an `error` state with the last error recorded.
 2. A new upstream state becomes a proposal in state `open`, with a file diff and an audit delta: the findings it adds and removes.
@@ -89,6 +89,8 @@ The updater follows an upstream and turns a change into a **proposal**. It never
 4. To stay on a version, pin a hash or move a channel back. Nothing is lost, because releases never change.
 
 Treat an upstream as untrusted. A proposal with a new High finding is a reason to stop and read, not to apply. The queue is a plan feature, and polling and applying need `skills:write` on the repository.
+
+A source with `"mode": "live"` makes the repository serve what the upstream holds. Each poll publishes every new and every changed skill, with the audit and the blocking policy of any publish. It archives a skill that the source published and that the upstream no longer holds, and makes it active again when it returns. Nobody reviews a change first, so set it only for an upstream that you control. A live source is the only source of its repository. When a publish is refused or an entry cannot be read, the source enters `error` with the name of the skill or entry, and a later poll tries again.
 
 ## Snapshots and channels
 

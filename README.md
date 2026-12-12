@@ -8,6 +8,8 @@ One [OpenClaw](https://docs.openclaw.ai) plugin that gives an agent:
 
 SKaaS (Skills as a Service) hosts private, shareable skill repositories for AI agents. You can use it hosted at https://skaas.io or run it yourself.
 
+The 30 skills are also a public SKaaS repository, `mithudso/skaas-public-openclaw`: https://app.skaas.io/library/mithudso/skaas-public-openclaw. SKaaS serves it live from this GitHub repository, so a change of a skill here reaches the SKaaS repository at its next check, with the audit of every SKaaS publish. An agent can search and load those skills over the public SKaaS endpoint without an account ([mcp/public.json](mcp/public.json)).
+
 ## Install
 
 Read the source first. A plugin runs inside the OpenClaw Gateway, and this one starts the `skaas` command-line tool. [SECURITY.md](SECURITY.md) says what each part does.
@@ -68,14 +70,15 @@ When the tool is in one of the usual install directories, the launcher finds it 
 ### Or copy this prompt into OpenClaw
 
 ```text
-Install SKaaS for OpenClaw from https://github.com/mithudso/skaas-public-openclaw
+Set up SKaaS for OpenClaw from the public SKaaS repository mithudso/skaas-public-openclaw
 
-1. Read README.md and SECURITY.md of that repository and tell me in three lines what the plugin does and what it can read.
-2. Wait for my approval. Then run: openclaw plugins install git:github.com/mithudso/skaas-public-openclaw
-   Show me the capability request before you accept it.
-3. Run "openclaw plugins inspect skaas" and "openclaw skills list" and report the plugin status, the skill count and the MCP server.
-4. Check for the skaas command-line tool with "skaas --version". If it is missing, give me the link https://skaas.io/download and stop. Do not install it yourself.
-5. Follow the skaas-setup skill for sign-in. Ask before you sign in, write a configuration file or turn a setting on. Leave the work hooks off unless I ask for them.
+1. Open https://app.skaas.io/library/mithudso/skaas-public-openclaw and tell me in three lines which skills the repository holds. SKaaS serves it from the GitHub repository https://github.com/mithudso/skaas-public-openclaw and follows its changes.
+2. Read README.md and SECURITY.md of https://github.com/mithudso/skaas-public-openclaw and tell me what the plugin does and what it can read.
+3. Ask me whether to install the plugin from https://github.com/mithudso/skaas-public-openclaw, and wait for my answer. If I say no, stop. If I say yes, run: openclaw plugins install git:github.com/mithudso/skaas-public-openclaw
+   Show me the capability request and wait for my answer before you accept it.
+4. Run "openclaw plugins inspect skaas" and "openclaw skills list". Report the plugin status, the number of skills, and whether the SKaaS MCP server is registered.
+5. Check for the skaas command-line tool with "skaas --version". Both MCP entries of the plugin start it. If it is missing, give me the link https://skaas.io/download and stop. Do not install it yourself.
+6. The skills that the plugin installed need no account. To search mithudso/skaas-public-openclaw on the SKaaS service without an account, ask me whether to add the server entry of mcp/public.json from the plugin, and then use skill_search. For a SKaaS repository of my own, follow the skaas-setup skill for sign-in. Ask before you sign in, write a configuration file or turn a setting on. Leave the work hooks off unless I ask for them.
 ```
 
 ## Settings
