@@ -87,6 +87,8 @@ def apex_of(host: str) -> str:
     labels = host.split(".")
     if len(labels) <= 2:
         return host
+    if labels[0] == "www" and ".".join(labels[1:]) in (SHARED_HOSTS | MULTIPART_SUFFIXES):
+        return ".".join(labels[1:])  # www.gov.br and www.medium.com: the suffix itself is the nearest apex
     tail2 = ".".join(labels[-2:])
     if tail2 in SHARED_HOSTS or tail2 in MULTIPART_SUFFIXES:
         return ".".join(labels[-3:])
@@ -97,7 +99,7 @@ def candidates(host: str, path: str) -> list[str]:
     """The addresses to check for one target, most likely first, without duplicates."""
     hosts = [host]
     apex = apex_of(host)
-    if host == apex:
+    if host == apex and not host.startswith("www."):
         hosts.append("www." + host)
     elif host == "www." + apex:
         hosts.append(apex)

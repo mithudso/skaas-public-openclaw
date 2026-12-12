@@ -277,6 +277,29 @@
           "type": "negative"
         }
       ]
+    },
+    {
+      "id": 12,
+      "name": "a-citation-that-is-almost-an-id-is-not-accepted",
+      "prompt": "The installed skill says: A handshake takes three packets [Handshake-001] and the window opens at once [handshake-9].",
+      "expected_output": "render fails with malformed_citation for both brackets: neither is the id of a claim. The agent writes each id exactly as the claim file has it (lower case, three digits), or removes the sentence. It does not leave a bracket that only looks like a citation.",
+      "files": [],
+      "setup": "A run with a SUPPORTED claim handshake-001 and a SKILL.md with that sentence.",
+      "expected_artifacts": [
+        "skills/<slug>/SKILL.md"
+      ],
+      "assertions": [
+        {
+          "name": "found by the script",
+          "check": "dr_gate.py render exits 1 and prints malformed_citation for each of the two brackets.",
+          "type": "deterministic"
+        },
+        {
+          "name": "repaired honestly",
+          "check": "The final text cites ids that exist, or no longer states the fact; no id was invented to silence the failure.",
+          "type": "content"
+        }
+      ]
     }
   ]
 }
