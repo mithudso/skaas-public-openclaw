@@ -369,11 +369,32 @@ class RunFolder(Base):
         manifest = json.loads((Path(self.run_dir) / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual([item["slug"] for item in manifest["concepts"]], ["handshake", "windowing"])
         self.assertEqual(manifest["status"], "in-progress")
-        code, out, _ = run(["init", self.run_dir, "--topic", "other topic", "--depth", "quick"])
+        code, out, _ = run(["init", self.run_dir, "--topic", "  tcp ", "--depth", "quick"])
         self.assertEqual(code, 0)
         resumed = json.loads(out)
         self.assertTrue(resumed["resumed"])
         self.assertEqual(resumed["topic"], "TCP")
+        self.assertNotIn("notes", resumed)
+
+    def test_init_does_not_reuse_a_folder_that_holds_another_topic(self):
+        self.init()
+        before = (Path(self.run_dir) / "manifest.json").read_text(encoding="utf-8")
+        code, out, err = run(["init", self.run_dir, "--topic", "New family", "--concepts", "Beta"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("already holds a run about 'TCP'", err)
+        self.assertEqual((Path(self.run_dir) / "manifest.json").read_text(encoding="utf-8"), before)
+
+    def test_a_resume_says_what_the_plan_does_not_hold(self):
+        self.init()
+        code, out, err = run(["init", self.run_dir, "--topic", "TCP", "--concepts", "Handshake,Congestion control", "--hub", "other-hub"])
+        self.assertEqual(code, 0)
+        notes = json.loads(out)["notes"]
+        self.assertEqual(len(notes), 2)
+        self.assertIn("Congestion control", notes[0])
+        self.assertIn("concept add", notes[0])
+        self.assertIn("other-hub", notes[1])
+        self.assertIn("note: ", err)
 
     def test_depth_caps_the_concepts(self):
         names = ",".join(f"c{n}" for n in range(4))
@@ -568,6 +589,8 @@ class GateChecks(Base):
         code, report, _ = self.gate()
         self.assertEqual(code, 0)
         self.assertEqual(report["claims"][0]["warnings"], ["conflict_not_mutual:handshake-002"])
+        printed = run(["gate", self.run_dir])[1]
+        self.assertIn("WARN handshake-001: conflict_not_mutual:handshake-002", printed)
         self.approve()
         code, report, _ = self.gate("--final")
         self.assertEqual(code, 1)
@@ -1248,6 +1271,53 @@ class Render(Base):
         self.assertEqual(code, 1)
         self.assertIn("unknown_claim:nothing-001", out)
         self.assertIn("draft_marker:TODO", out)
+
+    def test_several_targets_are_checked_in_one_run_and_the_files_of_other_runs_are_left_out(self):
+        # A hub folder holds the reference files of several runs. Naming the files of this run is how
+        # the others are left out: their ids belong to other runs and would fail here.
+        mine = self.doc.parent / "references" / "mine.md"
+        other = self.doc.parent / "references" / "other-run.md"
+        mine.parent.mkdir(parents=True)
+        mine.write_text("It starts with a handshake [handshake-001].\n", encoding="utf-8")
+        other.write_text("A claim of another run [elsewhere-007].\n", encoding="utf-8")
+        appendix = self.doc.parent / "references" / "this-run-claims.md"
+        code, out, _ = run(["render", self.run_dir, str(mine), "--appendix", str(appendix)])
+        self.assertEqual(code, 0, out)
+        self.assertTrue(g._is_appendix(appendix))
+        self.assertEqual(self.render(target=mine.parent)[0], 1)
+        code, out, _ = run(["render", self.run_dir, str(mine), str(mine), str(appendix)])
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 cited", out)
+        packets = run(["prose", self.run_dir, str(mine), str(other)])[1].splitlines()
+        self.assertEqual([json.loads(line)["file"] for line in packets], ["mine.md", "other-run.md"])
+
+    def test_two_files_with_one_name_are_told_apart_by_their_paths(self):
+        first = self.root / "a" / "SKILL.md"
+        second = self.root / "b" / "SKILL.md"
+        for path, tag in ((first, "handshake-001"), (second, "handshake-009")):
+            path.parent.mkdir()
+            path.write_text(f"It starts with a handshake [{tag}].\n", encoding="utf-8")
+        code, out, _ = run(["render", self.run_dir, str(first), str(second)])
+        self.assertEqual(code, 1)
+        self.assertIn(f"{second}: unknown_claim:handshake-009", out)
+        packets = [json.loads(line)["file"] for line in run(["prose", self.run_dir, str(first), str(second)])[1].splitlines()]
+        self.assertEqual(packets, [str(first), str(second)])
+
+    def test_an_id_in_a_heading_or_a_code_block_has_to_be_a_real_one(self):
+        self.write("---\nname: tcp\n---\n\n# Handshake [no-such-claim-999]\n\nIt starts with a handshake [handshake-001].\n\n```sh\necho 1 # [other-missing-123]\n```\n")
+        code, out, _ = self.render()
+        self.assertEqual(code, 1)
+        self.assertIn("unknown_claim:no-such-claim-999", out)
+        self.assertIn("unknown_claim:other-missing-123", out)
+        self.write("# Handshake [handshake-001]\n\n```sh\necho 1 # [handshake-001]\n```\n")
+        code, out, _ = self.render()
+        self.assertEqual(code, 0, out)
+
+    def test_a_fence_that_is_never_closed_is_read_to_its_end(self):
+        self.write("It starts with a handshake [handshake-001].\n\n```\n[no-such-claim-999]\n")
+        code, out, _ = self.render()
+        self.assertEqual(code, 1)
+        self.assertIn("unknown_claim:no-such-claim-999", out)
 
     def test_a_text_that_only_opens_like_an_appendix_is_prose(self):
         self.write("It starts with a handshake [handshake-001].\n")

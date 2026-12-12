@@ -378,11 +378,32 @@ def load_manifest(run: str) -> dict:
     return manifest
 
 
+def _same_text(first, second) -> bool:
+    return " ".join(str(first).split()).casefold() == " ".join(str(second).split()).casefold()
+
+
 def cmd_init(args) -> int:
     paths = run_paths(args.run)
     if paths["manifest"].is_file():
         manifest = load_manifest(args.run)
-        print(json.dumps({"resumed": True, **manifest}, indent=2, ensure_ascii=False))
+        if not _same_text(manifest.get("topic", ""), args.topic):
+            raise GateError(
+                f"{args.run} already holds a run about '{manifest.get('topic')}'. Resume it with that topic, or choose another folder "
+                "(a family run numbers its cohorts: research/<slug>-c1, research/<slug>-c2, and so on)"
+            )
+        notes: list[str] = []
+        known = {item["slug"] for item in manifest.get("concepts", []) if isinstance(item, dict)}
+        extra = [name.strip() for name in (args.concepts or "").split(",") if name.strip() and slugify(name) not in known]
+        if extra:
+            notes.append(f"these concepts are not in the plan of the run: {', '.join(extra)}. Add them with `concept add`")
+        if args.hub and args.hub != manifest.get("hub"):
+            notes.append(f"the hub of the run is {manifest.get('hub')!r}, not {args.hub!r}; the run keeps its own")
+        document = {"resumed": True, **manifest}
+        if notes:
+            document["notes"] = notes
+        print(json.dumps(document, indent=2, ensure_ascii=False))
+        for note in notes:
+            print(f"note: {note}", file=sys.stderr)
         return 0
     if args.depth not in DEPTHS:
         raise GateError(f"depth must be one of {', '.join(DEPTHS)}")
@@ -863,6 +884,11 @@ def print_report(report: dict, limit: int = 25) -> None:
             break
         label = entry["id"] or f"{entry['file']}:{entry['line']}"
         print(f"  FAIL {label}: {', '.join(entry['errors'])}")
+    warned = [entry for entry in report["claims"] if entry["ok"] and entry.get("warnings")]
+    for entry in warned[:limit]:
+        print(f"  WARN {entry['id'] or entry['file']}: {', '.join(entry['warnings'])}")
+    if len(warned) > limit:
+        print(f"  ... {len(warned) - limit} more warnings in gate-report.json")
     for issue in report["source_issues"]:
         print(f"  source {issue['id']}: {issue['issue']}")
     if not report["claims"]:
@@ -1257,29 +1283,78 @@ def _is_appendix(path: Path) -> bool:
     return True
 
 
-def _markdown_files(target: Path) -> list[Path]:
-    """The Markdown files of a target. The appendices that `render` writes are quoted data and are not prose to check."""
-    if target.is_file():
-        return [target]
-    if target.is_dir():
-        return sorted(path for path in target.rglob("*.md") if not _is_appendix(path))
-    raise GateError(f"{target} is not a file or a folder")
+def _markdown_files(targets: list[Path]) -> list[Path]:
+    """The Markdown files of the targets, each file once. A file that is named is always checked. In a folder,
+    the appendices that `render` writes are quoted data and are not prose to check."""
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for target in targets:
+        if target.is_file():
+            candidates = [target]
+        elif target.is_dir():
+            candidates = sorted(path for path in target.rglob("*.md") if not _is_appendix(path))
+        else:
+            raise GateError(f"{target} is not a file or a folder")
+        for path in candidates:
+            key = path.resolve()
+            if key not in seen:
+                seen.add(key)
+                found.append(path)
+    return found
+
+
+def _labels(files: list[Path]) -> dict[Path, str]:
+    """How a file is named in a report: by its name, or by its path when two files have the same name."""
+    names = [path.name for path in files]
+    return {path: (path.name if names.count(path.name) == 1 else str(path)) for path in files}
 
 
 _NUMBER = re.compile(r"(?<![A-Za-z0-9_.])\d+(?:[.,]\d+)*(?![A-Za-z0-9_])")
 _ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 
 
+def _front_matter_end(lines: list[str]) -> int:
+    """The index of the first line after the front matter, or 0 when the text has none."""
+    if lines and lines[0].strip() == "---":
+        for number, line in enumerate(lines[1:], 1):
+            if line.strip() == "---":
+                return number + 1
+    return 0
+
+
+def headings_and_code(text: str) -> list[tuple[int, str]]:
+    """The headings and the fenced code of a Markdown text, each with the line it starts on.
+
+    They are not prose to review, but a claim id in them has to be one that exists.
+    """
+    lines = split_lines(text)
+    found: list[tuple[int, str]] = []
+    block: list[str] = []
+    first = 0
+    fenced = False
+    for number in range(_front_matter_end(lines), len(lines)):
+        line = lines[number]
+        if line.strip().startswith("```"):
+            if fenced:
+                found.append((first, "\n".join(block)))
+                block = []
+            else:
+                first = number + 1
+            fenced = not fenced
+        elif fenced:
+            block.append(line)
+        elif line.lstrip().startswith("#"):
+            found.append((number + 1, line.lstrip("# ").strip()))
+    if fenced:
+        found.append((first, "\n".join(block)))
+    return found
+
+
 def paragraphs(text: str) -> list[tuple[int, str]]:
     """The prose units of a Markdown text with the line each one starts on: a paragraph, a list item or a table row.
     Front matter, code, headings and table rules are skipped."""
     lines = split_lines(text)
-    start = 0
-    if lines and lines[0].strip() == "---":
-        for number, line in enumerate(lines[1:], 1):
-            if line.strip() == "---":
-                start = number + 1
-                break
+    start = _front_matter_end(lines)
     found: list[tuple[int, str]] = []
     current: list[tuple[int, str]] = []
     fenced = False
@@ -1327,7 +1402,9 @@ def cmd_prose(args) -> int:
     load_manifest(args.run)
     by_id = {row["claim"]["id"]: row["claim"] for row in load_claims(args.run) if row["claim"] and isinstance(row["claim"].get("id"), str)}
     packets: list[dict] = []
-    for path in _markdown_files(Path(args.target)):
+    files = _markdown_files([Path(item) for item in args.targets])
+    labels = _labels(files)
+    for path in files:
         try:
             text = read_text_exact(path)
         except (OSError, ValueError) as error:
@@ -1335,7 +1412,7 @@ def cmd_prose(args) -> int:
         for line, body in paragraphs(text):
             tags = list(dict.fromkeys(_tags(body)))
             if tags or not args.cited_only:
-                packets.append({"file": path.name, "line": line, "text": body, "cited": [{"id": tag, "statement": str(by_id[tag].get("statement", ""))} for tag in tags if tag in by_id]})
+                packets.append({"file": labels[path], "line": line, "text": body, "cited": [{"id": tag, "statement": str(by_id[tag].get("statement", ""))} for tag in tags if tag in by_id]})
     packets = packets[args.offset :]
     if args.limit:
         packets = packets[: args.limit]
@@ -1353,7 +1430,8 @@ def cmd_render(args) -> int:
     for row in load_claims(args.run):
         if row["claim"] and isinstance(row["claim"].get("id"), str):
             by_id[row["claim"]["id"]] = row["claim"]
-    files = _markdown_files(Path(args.target))
+    files = _markdown_files([Path(item) for item in args.targets])
+    labels = _labels(files)
     if args.appendix and Path(args.appendix).resolve() in {path.resolve() for path in files}:
         raise GateError("the appendix would overwrite a text that is being checked: name another file for --appendix")
     failures: list[str] = []
@@ -1365,28 +1443,30 @@ def cmd_render(args) -> int:
             text = read_text_exact(path)
         except (OSError, ValueError) as error:
             raise GateError(f"cannot read {path}: {error}") from error
+        name_of = labels[path]
         for pattern, name in DRAFT_MARKERS:
             if pattern.search(text):
-                failures.append(f"{path.name}: draft_marker:{name}")
+                failures.append(f"{name_of}: draft_marker:{name}")
         for pattern, name in INJECTION_PATTERNS:
             for match in pattern.finditer(text):
                 line = text.count("\n", 0, match.start()) + 1
-                warnings.append(f"{path.name}:{line}: injection_scan:{name}")
+                warnings.append(f"{name_of}:{line}: injection_scan:{name}")
         for line in untagged_figures(text):
-            untagged.append(f"{path.name}:{line}")
-        for _, paragraph in paragraphs(text):
+            untagged.append(f"{name_of}:{line}")
+        # An id in a heading or in a code block has to be a real one, too, although neither is read as a claim.
+        for _, paragraph in paragraphs(text) + headings_and_code(text):
             tags = _tags(paragraph)
             for tag in tags:
                 cited.add(tag)
                 if tag not in status:
-                    failures.append(f"{path.name}: unknown_claim:{tag}")
+                    failures.append(f"{name_of}: unknown_claim:{tag}")
                 elif not status[tag]["ok"]:
-                    failures.append(f"{path.name}: unsupported_citation:{tag}:{','.join(status[tag]['errors'])}")
+                    failures.append(f"{name_of}: unsupported_citation:{tag}:{','.join(status[tag]['errors'])}")
                 else:
                     back = by_id.get(tag, {}).get("conflicts_with")
                     for other in back if isinstance(back, list) else []:
                         if other not in tags:
-                            failures.append(f"{path.name}: conflict_one_sided:{tag} without {other}")
+                            failures.append(f"{name_of}: conflict_one_sided:{tag} without {other}")
     uncited = sorted(entry_id for entry_id, entry in status.items() if entry["ok"] and entry_id not in cited)
     if args.appendix:
         lines = [APPENDIX_TITLE, "", APPENDIX_NOTE, "", APPENDIX_INTRO, ""]
@@ -1613,7 +1693,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     prose = commands.add_parser("prose", help="print packets for a reviewer: each prose paragraph with the statements of the claims it cites (none for a paragraph that cites nothing)")
     prose.add_argument("run")
-    prose.add_argument("target", help="a Markdown file, or a folder of them")
+    prose.add_argument("targets", nargs="+", metavar="target", help="Markdown files or folders of them (a hub that holds the files of several runs: name only the files of this run)")
     prose.add_argument("--offset", type=int, default=0)
     prose.add_argument("--limit", type=int, default=0, help="at most this many packets; 0 prints all")
     prose.add_argument("--cited-only", action="store_true", help="only the paragraphs that cite a claim (by default every paragraph is printed, so that a reviewer can also see a fact that cites nothing)")
@@ -1621,7 +1701,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     render = commands.add_parser("render", help="check that rendered text cites only gated claims; write the claims appendix")
     render.add_argument("run")
-    render.add_argument("target", help="a Markdown file, or a folder of them")
+    render.add_argument("targets", nargs="+", metavar="target", help="Markdown files or folders of them (a hub that holds the files of several runs: name only the files of this run)")
     render.add_argument("--appendix", metavar="FILE", help="write the cited claims, with their quotes and sources, to this file")
     render.set_defaults(handler=cmd_render)
 

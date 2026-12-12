@@ -9,7 +9,7 @@ homepage: https://github.com/mithudso/skaas-public-openclaw
 
 `{baseDir}` is this skill's own directory.
 
-"Do a full suite on X" means: leave nothing about X unexhausted. Every concept of its family is researched. Every researched concept is compiled into a source-anchored llms pack. One rollup covers the whole family. A report says what was done and what was not. This skill does none of that work itself. It runs `cfe` (which runs `dr`) and the guides of the `llms-txt-tooling` skill in a fixed order, and adds the one thing that none of them do: the frontrunner scout.
+"Do a full suite on X" means: leave nothing about X unexhausted. Every concept that the scoring of `cfe` selects is researched. Every researched concept is compiled into a source-anchored llms pack. One rollup covers the whole family. A report says what was done and what was not. This skill does none of that work itself. It runs `cfe` (which runs `dr`) and the guides of the `llms-txt-tooling` skill in a fixed order, and adds the one thing that none of them do: the frontrunner scout.
 
 | step | delegate | produces |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ The inputs of `cfe`, passed straight through: **subject** (required), **budget**
 - `--no-scout`: skip Step 0. Use it when the subject has no public web presence (an internal or purely conceptual subject): the scout would find nothing.
 - `--no-packs`: stop after Step 2. Use it when the user wants the research and not the llms files.
 
-`dryRun` stops after Steps 1 and 0: the plan first, then the scout, which is cheap and tells the plan which hosts publish a file.
+`dryRun` stops after Steps 1 and 0: the plan first, then the scout, which is cheap and adds the hosts that publish their own file to the plan as leads.
 
 ## Guards
 
@@ -57,7 +57,7 @@ A scout failure skips only that host and is reported. It never blocks the resear
 
 ## Step 1 and 2: plan and exhaust
 
-The dry run of Step 1 is the plan, whether or not the scout ran. Then run `cfe` for real with the same subject, budget and threshold. Let it run to one of its own exit statuses: `SATURATED-FRONTIER`, `SATURATED-COVERAGE`, `SATURATION-DISSENT`, `BUDGET_EXHAUSTED`, `LOCK-HELD`, `BLOCKED`. That vocabulary is its own; this skill adds none. `cfe` already runs each cohort through `dr`, re-expands from the evidence, runs the blind saturation gate, and optimizes the skills that changed. This skill adds nothing to that and re-runs none of it.
+The dry run of Step 1 is the plan, whether or not the scout ran. Then run `cfe` for real with the same subject, budget and threshold. It finds the state of the dry run in `research/cfe-<slug>/state.json` and asks whether to resume: answer resume, so that the map and the scores are reused and not made again. Let it run to one of its own exit statuses: `SATURATED-FRONTIER`, `SATURATED-COVERAGE`, `SATURATION-DISSENT`, `BUDGET_EXHAUSTED`, `LOCK-HELD`, `BLOCKED`. That vocabulary is its own; this skill adds none. `cfe` already runs each cohort through `dr`, re-expands from the evidence, runs the blind saturation gate, and optimizes the skills that changed. This skill adds nothing to that and re-runs none of it.
 
 Collect from the `cfe` report the list of concepts that were actually researched in this run. Concepts that were already covered and left untouched are not in the list. It is the input of Step 3.
 
@@ -65,7 +65,7 @@ Collect from the `cfe` report the list of concepts that were actually researched
 
 Preflight: check that `llms-txt-tooling` is installed (`openclaw skills list --json`). If it is not, do not fail the run: skip Steps 3 and 4, write `llms packs: blocked (llms-txt-tooling is not installed)` in the report, and finish with the output of Step 2. Never hand-roll the pack format in its place: it would diverge from the contract of the guide.
 
-For each researched concept, load the `llms-txt-tooling` skill and follow its `llms-concept-abstractor` guide. Give it the concept name (in single quotes, whatever quoting the guide shows) and, as its scope the sources that the research pinned: the folder `research/<cohort>/sources/` of the cohort that holds the concept, and the reference file `skills/<family>/references/<concept>.md`. List the resolved files to the user before it scans, as the guide itself requires. The guide builds the concept pack (llms.txt and its companions); its keyword and semantic layers need only what the guide says they need, and a pack without the semantic layer is still a pack: say which layers were built.
+For each researched concept, load the `llms-txt-tooling` skill and follow its `llms-concept-abstractor` guide. Give it the concept name (in single quotes, whatever quoting the guide shows) and, as its scope the sources that the research pinned: the files of `research/<cohort>/sources/` of the cohort that holds the concept whose `<id>.json` lists the concept under `concepts`, and the reference file `skills/<family>/references/<concept>.md`. List the resolved files to the user before it scans, as the guide itself requires. The guide builds the concept pack (llms.txt and its companions); its keyword and semantic layers need only what the guide says they need, and a pack without the semantic layer is still a pack: say which layers were built.
 
 A concept with no usable scope is not an error: skip its pack and report it as "skill only, no pack". Never widen the scope to compensate.
 

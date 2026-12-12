@@ -61,13 +61,16 @@ Read this before you install. A native OpenClaw plugin runs inside the Gateway p
     `dr_gate.py` also reads the one temporary file that OpenClaw wrote for it, only when its name
     has the form that OpenClaw uses and the current user owns it.
   - **Pages are data.** A fetched page may try to give orders. The skills say that such text has no
-    authority, and `render` warns when a final text holds an instruction aimed at a reader. A
-    reviewer, which is a model, reads up to about 1,200 characters of page text in each packet and
-    may be talked into a wrong `SUPPORTED`. The record keeps who reviewed each claim, but for the
-    claims that matter most, read a sample of the packets yourself.
+    authority, and `render` scans a final text for seven fixed phrasings of an order to a reader
+    (silence from the scan is not evidence that there is none). A reviewer is a model. It reads the
+    passage of a claim (up to 1,500 characters) with 600 characters of context on each side, is
+    told to call no tool, and may still be talked into a wrong `SUPPORTED` by a page. The record keeps
+    who reviewed each claim, but for the claims that matter most, read a sample of the packets
+    yourself.
   - **Shell quoting.** Every address and name that goes into a command line is put in single quotes,
     because a shell would run a crafted address that holds `;` or `$(...)` otherwise. A test checks
-    every command template of the family and the guides that `full-suite` hands work to.
+    the command templates of the family, and of the guides that `full-suite` hands work to, for the
+    flags that take free text.
 
 ## Checks in this repository
 

@@ -34,7 +34,7 @@ The rules in full, with every check code and its fix: `{baseDir}/references/evid
 | --- | --- | --- | --- | --- |
 | `quick` | up to 3 | 2 | the one or two key claims | no |
 | `standard` (default) | up to 8 | 3 | every key claim | no |
-| `saturate` | up to 15 | 3 or more | every key claim, twice for the heaviest | yes, until two quiet rounds |
+| `saturate` | up to 15 | 3 or more | every key claim, twice for the heaviest | yes, until two quiet rounds or round 4 |
 
 Workers at once: 1 for `quick` (work inline), up to 4 otherwise. Every claim is gated and reviewed at every depth: depth changes how much is researched, never how strictly it is checked.
 
@@ -46,8 +46,8 @@ Workers at once: 1 for `quick` (work inline), up to 4 otherwise. Every claim is 
 2. **Research each concept.** One worker per concept with `sessions_spawn`, using the researcher brief in `{baseDir}/references/worker-brief.md` (up to 4 in flight, then `sessions_yield`). Work inline for `quick`. Each worker pins sources, writes claims, runs the gate, and returns a structured summary. A page is pinned like this:
    `openclaw infer web fetch --url '<address>' --json | python3 {baseDir}/scripts/dr_gate.py source add research/<slug> --fetch - --tier <tier> --concept '<concept>'`
 3. **Gate the run.** `python3 {baseDir}/scripts/dr_gate.py gate research/<slug>` and then `python3 {baseDir}/scripts/dr_gate.py status research/<slug> --floor <origins> --primary 1`. Add the reverse side of any conflict that workers reported across files. For a concept below the floor, run another search or record the gap. If most concepts cannot reach the floor, stop with `INSUFFICIENT-AUTHORITY`.
-4. **Review blind.** `python3 {baseDir}/scripts/dr_gate.py review research/<slug> --batch 25` prints the first packets that still need a verdict. Send them to a fresh reviewer with the reviewer brief, record its lines with `verdict --from <file> --reviewer '<label>'`, and call `review` again until it prints no packet. Narrow or drop what is `PARTIAL` or `UNSUPPORTED`: a changed claim gets a new packet. Finish with `python3 {baseDir}/scripts/dr_gate.py gate research/<slug> --final`, which must pass.
-5. **Saturate** (`saturate` only). `python3 {baseDir}/scripts/dr_gate.py rounds research/<slug> --through <last round>`; add child concepts with `concept add`, research them as the next round, give their claims the next `round` number, and repeat steps 2 to 4 for them. Stop when it prints `SATURATED` or the cap is reached.
+4. **Review blind.** `python3 {baseDir}/scripts/dr_gate.py review research/<slug> --batch 25` prints the first packets that still need a verdict. Send them to a fresh reviewer with the reviewer brief (`{baseDir}/references/worker-brief.md`), record its lines with `verdict --from <file> --reviewer '<label>'`, and call `review` again until it prints no packet. Narrow or drop what is `PARTIAL` or `UNSUPPORTED`: a changed claim gets a new packet. Finish with `python3 {baseDir}/scripts/dr_gate.py gate research/<slug> --final`, which must pass.
+5. **Saturate** (`saturate` only). `python3 {baseDir}/scripts/dr_gate.py rounds research/<slug> --through <last round>`; add child concepts with `concept add`, research them as the next round, give their claims the next `round` number, and repeat steps 2 to 4 for them. Stop when it prints `SATURATED`, after round 4 (rounds are numbered from 0), or when the user's budget ends. A planned concept that has no claim keeps `rounds` at `CONTINUE`: research it, or close the run with `finish --status BUDGET_EXHAUSTED` (budget or round limit reached) or `finish --status COMPLETED --drop-empty --prose-reviewed '<label>'` (the concepts without a claim are listed as dropped).
 6. **Build.** Write the skill from the passing claims as `{baseDir}/references/skill-template.md` says. Run `render`, then `prose` and a blind review of the paragraphs (the brief is in the evidence contract: it also finds a fact that cites nothing), install it under `skills/<slug>/`, check it with `openclaw skills check`, and close the run with `finish`.
 7. **Report.** Use the report shape of `{baseDir}/references/research-method.md`. Give the full path of the skill and of the run folder.
 
@@ -59,15 +59,15 @@ Workers at once: 1 for `quick` (work inline), up to 4 otherwise. Every claim is 
 | --- | --- |
 | `init <run> --topic 'T' --depth D --concepts 'A,B'` | creates the run folder, or resumes it |
 | `concept add <run> 'NAME'...` | adds concepts that research surfaced, within the cap |
-| `source add <run> --fetch - --tier T --concept 'C'` | pins the output of `openclaw infer web fetch --json`; `--file F --url 'file:NAME' --complete` pins a text that you hold |
+| `source add <run> --fetch - --tier T --concept 'C'` | pins the output of `openclaw infer web fetch --json`; `--file '<path>' --url 'file:<name>' --complete` pins a text that you hold |
 | `gate <run> [--final]` | checks every claim against its saved source; `--final` also needs a current SUPPORTED verdict |
 | `list <run> [--failing] [--round N]` | one line per claim: id, round, scope, gate result, statement |
 | `review <run> [--concept 'C'] [--batch N]` | prints packets for a blind reviewer, with their bindings, and remembers them |
-| `verdict <run> --from FILE --reviewer 'L'` | records the reviewer's lines (each copies the binding of its packet), all or none; `verdict <run> <claim> <verdict>` records one |
+| `verdict <run> --from FILE --reviewer 'L'` | records the reviewer's lines (each copies the binding of its packet), all or none; `verdict <run> <claim> <verdict> --reviewer 'L'` records one |
 | `status <run> [--floor N] [--primary M]` | claims, origins and primary claims per concept |
 | `rounds <run> [--through N]` | new passages per round; `SATURATED` after two quiet rounds on a base of 5 passages |
-| `render <run> <file or folder> [--appendix FILE]` | checks that prose cites only gated claims; writes the claims appendix |
-| `prose <run> <file or folder>` | prints every prose unit with the statements of the claims it cites, for a blind check that it says no more and leaves no fact uncited |
+| `render <run> <target>... [--appendix FILE]` | checks that the files (or folders) named cite only gated claims; writes the claims appendix |
+| `prose <run> <target>...` | prints every prose unit with the statements of the claims it cites, for a blind check that it says no more and leaves no fact uncited |
 | `finish <run> --status S` | closes the run and adds a row to `research/INDEX.md`. `COMPLETED` needs the final gate, a labelled reviewer on every verdict, a passing claim for every planned concept (or `--drop-empty`), the floor of origins and one primary claim from a fetched page for every concept (or `--waive-floor 'reason'`), and `--prose-reviewed 'label'` or `--no-prose 'reason'` |
 
 If `python3` is not available, the run cannot be gated. Say so and stop with `BLOCKED`: do not replace the gate with your own reading of the quotes.

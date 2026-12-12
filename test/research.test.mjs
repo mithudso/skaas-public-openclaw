@@ -41,7 +41,8 @@ test("dr and rabbithole carry the same gate script and the same evidence contrac
 test("a command template puts an address, a name or a query in single quotes", () => {
   // The values come from search results and pages. A shell reads them before any program does:
   // `;`, `&`, `|`, `$(...)` and backticks run commands, even inside double quotes.
-  const OPTION = /--(?:url|concept|concepts|topic|query|reviewer|note|stop-reason|title)[ =](?!')/;
+  const OPTION =
+    /--(?:url|concept|concepts|topic|query|reviewer|note|stop-reason|title|file|holder|hub|waive-floor|prose-reviewed|no-prose|skill|summary|match)[ =](?!')/;
   const COMMAND = /dr_gate\.py|cvs_check\.py|llms_probe\.py|openclaw infer/;
   const bad = [];
   for (const name of SKILLS) {

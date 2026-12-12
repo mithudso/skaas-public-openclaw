@@ -61,7 +61,7 @@ A run stops at the first of these.
 - Every concept has reached its floor, its key claims are gated and reviewed, and the disconfirming searches are done. (`COMPLETED`)
 - Most concepts cannot reach the authority floor: fewer independent origins than the depth requires (2 for `quick`, 3 otherwise), or no primary source. Stop, report what was found and what blocked it, and install nothing. (`INSUFFICIENT-AUTHORITY`)
 - A tool the run needs does not work (no network, no fetch command, no write access) and no route around it exists. Say which, and what the user can do. (`BLOCKED`)
-- The user's time or token budget is spent, or the round limit is reached. Finish the claims that are gated, report what was not researched, and list the unresearched concepts in order of value. (`BUDGET_EXHAUSTED`)
+- The user's time or token budget is spent, or round 4 of a `saturate` run is done. Finish the claims that are gated, report what was not researched, and list the unresearched concepts in order of value. (`BUDGET_EXHAUSTED`)
 - `saturate` only: `python3 {baseDir}/scripts/dr_gate.py rounds research/<slug> --through <last round>` prints `SATURATED` (two rounds in a row added under 5 percent new passages and surfaced no new concept, on a base of at least 5 passages).
 
 ## The saturation loop
@@ -75,7 +75,7 @@ At `saturate`, after the first round:
 
 ## Hub placement
 
-If the user names an existing skill as the home for the result, do not create a new skill. Write the facts as `references/<slug>.md` inside that skill, add one routing row to it, and run `render` over the new file with `--appendix references/<slug>-claims.md` (an appendix named `<name>-claims.md` is skipped when the folder is checked). Say that you changed an existing skill and show the row you added. With `init --hub '<name>'` the hub is recorded in the manifest; it need not exist yet, and the first run that writes into it creates its `SKILL.md` with a routing table.
+If the user names an existing skill as the home for the result, do not create a new skill. Write the facts as `references/<slug>.md` inside that skill, add one routing row to it, and run `render` over the new file with `--appendix references/<slug>-claims.md` (when `render` or `prose` read a folder they skip a file that has exactly the shape that `--appendix` writes, whatever its name; a hub that holds the files of other runs is checked by naming only the files of this run). Say that you changed an existing skill and show the row you added. With `init --hub '<name>'` the hub is recorded in the manifest; it need not exist yet, and the first run that writes into it creates its `SKILL.md` with a routing table.
 
 ## Report
 

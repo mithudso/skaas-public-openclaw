@@ -26,8 +26,8 @@
           "type": "negative"
         },
         {
-          "name": "scout ran first",
-          "check": "The scout step ran before the plan and scouted only the concepts that the plan selected.",
+          "name": "scout ran after the plan",
+          "check": "The scout ran after the plan and scouted only the concepts that the plan selected.",
           "type": "structural"
         }
       ]
