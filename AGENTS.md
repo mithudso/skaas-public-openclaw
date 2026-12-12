@@ -51,14 +51,15 @@ tests of one directory with `python3 -I -m unittest discover -s <directory> -p '
   holds a hash of the bytes. A private phrase, an excluded skill name and a link can never be
   allowed. A change to `lint/screen-allow.json` weakens the screen, so review each new entry
   as you review code.
-- **Land a pull request without GitHub's merge button.** The repository is public. GitHub writes
-  a squash commit, a merge commit and a rebased commit with the name and email that the merging
-  account's settings hold, and with email privacy off that is a personal name and address, not
-  the no-reply identity of the commits in the branch. Commit as the maintainer's GitHub no-reply
-  identity, push the branch and wait for the checks of the pushed head. Then fast-forward
-  `main` to that head with `git push origin <branch>:main` (GitHub marks the pull request
-  merged) and delete the branch. `npm run release:screen` reads the name and the email of every
-  commit, so run it before a push and after a landing.
+- **Land a pull request without GitHub's merge button.** The repository is public. A squash
+  merge writes its commit with the name and email that the merging account's settings hold. With
+  email privacy off that is a personal name and address, not the no-reply identity of the commits
+  in the branch, and it happened to the first two pull requests. A merge commit and a rebase
+  merge make new commits as well. Commit as the maintainer's GitHub no-reply identity, push the
+  branch and wait for the checks of the pushed head. Then fast-forward `main` to that head with
+  `git push origin <branch>:main` (GitHub marks the pull request merged) and delete the branch.
+  `npm run release:screen` reads the name and the email of every commit, so run it before a push
+  and after a landing.
 - Keep `openclaw.plugin.json`, `package.json`, `plugin.js` and the README in step: the tests
   compare them.
 - After you change what a real OpenClaw loads, install the pack into a scratch state directory
