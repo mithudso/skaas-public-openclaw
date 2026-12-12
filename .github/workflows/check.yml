@@ -35,7 +35,4 @@ jobs:
       - run: npm run screen
       - run: npm run style
       - name: tests of the skills' helper scripts
-        run: |
-          for dir in $(git ls-files 'skills/**/test_*.py' | xargs -n1 dirname | sort -u); do
-            (cd "$dir" && python3 -I -m unittest discover -s . -p 'test_*.py' -q) || exit 1
-          done
+        run: npm run test:python
