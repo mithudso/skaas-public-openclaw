@@ -107,6 +107,18 @@ class SuffixesAndHosts(unittest.TestCase):
             self.assertEqual(p.apex_of(host), apex, host)
 
 
+class WwwHosts(unittest.TestCase):
+    def test_a_www_host_of_a_suffix_does_not_get_a_second_www_and_keeps_its_apex(self):
+        for host, apex in (("www.gov.br", "gov.br"), ("www.go.kr", "go.kr"), ("www.medium.com", "medium.com"), ("www.substack.com", "substack.com"), ("www.wordpress.com", "wordpress.com")):
+            self.assertEqual(p.apex_of(host), apex, host)
+            addresses = p.candidates(host, "")
+            self.assertFalse(any("www.www." in address for address in addresses), (host, addresses))
+            self.assertIn(f"https://{apex}/llms.txt", addresses)
+            self.assertIn(f"https://{host}/llms.txt", addresses)
+        self.assertFalse(any("www.www." in address for address in p.candidates("www.example", "")))
+        self.assertEqual(p.candidates("example.com", "")[:4], ["https://example.com/llms.txt", "https://example.com/llms-full.txt", "https://www.example.com/llms.txt", "https://www.example.com/llms-full.txt"])
+
+
 class TargetsMore(unittest.TestCase):
     def test_a_host_that_is_ascii_only_after_it_is_made_lower_case_is_refused(self):
         for host in ("\u212aexample.com", "docs.exampl\u0435.com", "caf\u00e9.example.com", "example.com\uff0ex"):

@@ -171,9 +171,17 @@ def read_text_exact(path: Path) -> str:
         return handle.read()
 
 
+def _loads(text):
+    """json.loads, where a text that is nested too deeply for the interpreter is bad JSON like any other."""
+    try:
+        return json.loads(text)
+    except RecursionError as error:
+        raise ValueError("nested too deeply") from error
+
+
 def split_lines(text: str) -> list[str]:
-    """Lines that end in a line feed only: a raw U+2028 or a form feed inside a line does not split it."""
-    return [line[:-1] if line.endswith("\r") else line for line in text.split("\n")]
+    """Lines that end in a line feed, a carriage return or both: a raw U+2028 or a form feed inside a line does not split it."""
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
 
 
 def write_text_atomic(path: Path, text: str) -> None:
@@ -208,7 +216,7 @@ def slugify(text: str, limit: int = 40) -> str:
 
 def read_json(path: Path):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return _loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise GateError(f"cannot read {path}: {error}") from error
 
@@ -237,7 +245,8 @@ def write_json(path: Path, value) -> None:
 
 _DASH_CODES = frozenset({0x2012, 0x2013, 0x2014, 0x2015, 0x2212})
 _INDEX_TYPE = "I" if array.array("I").itemsize >= 4 else "L"
-MAX_QUOTE_CANDIDATES = 2000
+MAX_QUOTE_CANDIDATES = 20000
+MAX_QUOTE_SECONDS = 5.0
 # Scripts that put no spaces between words: a quote may start or end inside a run of these.
 _NO_SPACE_SCRIPTS = (
     (0x0E00, 0x0EFF),
@@ -338,9 +347,10 @@ def find_quote(body: str | tuple, quote: str) -> tuple[int, int] | None:
     if not tokens:
         return None
     core = r"\s+".join(re.escape(token) for token in tokens)
+    started = time.monotonic()
     for tried, match in enumerate(re.finditer(r"(?=(" + core + r"))", folded_body)):
-        if tried >= MAX_QUOTE_CANDIDATES:
-            return None  # a quote that stands at thousands of places, none of them at a word edge, is not a quote
+        if tried >= MAX_QUOTE_CANDIDATES or (tried % 256 == 255 and time.monotonic() - started > MAX_QUOTE_SECONDS):
+            return None  # a quote that stands in thousands of places, none of them at a word edge, is not a quote
         start, end = match.start(1), match.end(1)
         if _edges_ok(folded_body, dashes, start, end, text[0], text[-1]):
             return index[start], index[end - 1] + 1
@@ -434,14 +444,14 @@ def figure_in_quote(token: str, quote: str) -> bool:
         return re.search(r"(?<![\w.])" + re.escape(token.lower()) + r"(?!\w)", text.lower()) is not None
     if _SEMVER.fullmatch(token):
         # 1.2.3 is not 1.2.3-beta.4, and 1.2.3-beta.4 is not 1.2.3-beta.5.
-        return re.search(r"(?<![\w.,])" + re.escape(token.lstrip("v")) + r"(?!\w|[.,]\d|-\w)", text) is not None
+        return re.search(r"(?<![\w.,])v?" + re.escape(token.lstrip("v")) + r"(?!\w|[.,]\d|-\w)", text) is not None
     if _SIGNED.fullmatch(token):
         bare = _THOUSANDS.sub("", token)
         return re.search(r"(?<![\w.,])" + re.escape(bare) + r"(?!\d|[.,]\d)", _THOUSANDS.sub("", text)) is not None
     if _NUMERAL.fullmatch(token):
         # A number stands alone: 4 is not in 14, in 4.5 or in -4, and 10,000 is 10000, but 159 is not 1,5,9.
         bare = _THOUSANDS.sub("", token.lstrip("v"))
-        return bool(re.search(r"(?<![\d.,])(?<!(?<![\w.])[+-])" + re.escape(bare) + r"(?!\d|[.,]\d)", _THOUSANDS.sub("", text)))
+        return bool(re.search(r"(?<![\w.,])(?<!(?<![\w.])[+-])v?" + re.escape(bare) + r"(?!\d|[.,]\d|[" + _EXTRAS + r"]|[eE][+-]?\d)", _THOUSANDS.sub("", text)))
     before = r"(?<!\w)" if re.match(r"\w", token) else ""
     after = r"(?!\w)" if re.search(r"\w$", token) else ""
     return re.search(before + re.escape(token) + after, text) is not None
@@ -641,7 +651,7 @@ def cmd_source_add(args) -> int:
         except (OSError, ValueError) as error:
             raise GateError(f"cannot read the fetch output {args.fetch}: {error}") from error
         try:
-            document = json.loads(raw)
+            document = _loads(raw)
         except ValueError as error:
             raise GateError(f"the fetch output is not JSON: {error}") from error
         pinned = pin_from_fetch(document)
@@ -744,7 +754,7 @@ def load_sources(run: str) -> dict[str, dict]:
         return sources
     for sidecar_path in sorted(directory.glob("s-*.json")):
         try:
-            meta = json.loads(read_text_exact(sidecar_path))
+            meta = _loads(read_text_exact(sidecar_path))
         except (OSError, ValueError):
             meta = None
         if not isinstance(meta, dict):
@@ -781,7 +791,7 @@ def load_claims(run: str) -> list[dict]:
             if not line.strip():
                 continue
             try:
-                claim = json.loads(line)
+                claim = _loads(line)
             except ValueError:
                 rows.append({"file": path.name, "line": number, "claim": None, "error": "bad_json"})
                 continue
@@ -803,7 +813,7 @@ def _jsonl_rows(path: Path) -> list[dict]:
     rows: list[dict] = []
     for line in lines:
         try:
-            row = json.loads(line) if line.strip() else None
+            row = _loads(line) if line.strip() else None
         except ValueError:
             continue
         if isinstance(row, dict):
@@ -1107,7 +1117,7 @@ def cmd_verdict(args) -> int:
             if not line.strip():
                 continue
             try:
-                row = json.loads(line)
+                row = _loads(line)
             except ValueError as error:
                 raise GateError(f"verdict line {number} is not JSON: {error}") from error
             if not isinstance(row, dict):
@@ -1290,6 +1300,8 @@ def sentence_starts(body: str) -> list[int]:
     edges.append(len(body))
     starts: list[int] = []
     for low, high in zip(edges, edges[1:]):
+        if low and not body[low:high].strip():
+            continue  # a piece of blank space is no sentence: it belongs to the one before it
         position = low
         starts.append(position)
         while high - position > SENTENCE_CAP:
@@ -1350,7 +1362,6 @@ def cmd_rounds(args) -> int:
     for number in numbers:
         fresh_claims = reused = adjacent = 0
         fresh_units: dict[str, set[int]] = {}
-        round_units: list[tuple[str, set[int]]] = []
         for entry in by_round.get(number, []):
             source = sources.get(entry["source_id"]) or {}
             body = source.get("body") or ""
@@ -1361,16 +1372,16 @@ def cmd_rounds(args) -> int:
             if entry["scope"] == "adjacent":
                 adjacent += 1  # about a neighbor: counted apart, and it uses up no sentence of the concept
                 continue
-            round_units.append((key, reached))
             unseen = reached - used.get(key, set())
             if unseen:
                 fresh_claims += 1
-                # One claim states one thing: it can stand on a few sentences, not on every row of a table.
+                # One claim states one thing: it can stand on a few sentences, not on every row of a table, and
+                # it uses up only the sentences that it was paid for. The others stay new for a later claim.
                 fresh_units.setdefault(key, set()).update(sorted(unseen)[:MAX_PASSAGES_PER_CLAIM])
             else:
                 reused += 1
-        for key, reached in round_units:
-            used.setdefault(key, set()).update(reached)
+        for key, units in fresh_units.items():
+            used.setdefault(key, set()).update(units)
         new_passages = sum(len(units) for units in fresh_units.values())
         total += new_passages
         rows.append(
@@ -1504,9 +1515,10 @@ def _front_matter_end(lines: list[str]) -> int:
 
 
 def _is_fence(line: str) -> bool:
-    """A line that opens or closes a fenced block: three backticks, not a span of code that opens and closes on its line."""
+    """A line that opens or closes a fenced block: three backticks, and no backtick after them (a span of code that
+    opens and closes on its line, or a line like ```x`y, is text)."""
     stripped = line.strip()
-    return stripped.startswith("```") and stripped.count("```") % 2 == 1
+    return stripped.startswith("```") and "`" not in stripped.lstrip("`")
 
 
 def _fences(lines: list[str], start: int) -> tuple[set[int], int | None]:
@@ -1523,16 +1535,18 @@ def unclosed_fence(text: str) -> int | None:
     return None if unclosed is None else unclosed + 1
 
 
-def headings_and_code(text: str) -> list[tuple[int, str]]:
-    """The headings and the fenced code of a Markdown text, each with the line it starts on.
+def headings_and_code(text: str) -> list[tuple[int, str, str]]:
+    """The front matter, the headings and the fenced code of a Markdown text, each with the line it starts on and
+    its kind ("front matter", "heading" or "code").
 
-    They are not prose to review, but a claim id in them has to be one that exists.
+    They are not prose to cite, but a claim id in them has to be one that exists, and `prose` shows a heading and
+    the front matter to the reviewer so that a fact cannot hide there.
     """
     lines = split_lines(text)
     markers, _ = _fences(lines, _front_matter_end(lines))
-    found: list[tuple[int, str]] = []
+    found: list[tuple[int, str, str]] = []
     if _front_matter_end(lines):
-        found.append((2, "\n".join(lines[1 : _front_matter_end(lines) - 1])))  # metadata: no claim, but an id in it is real
+        found.append((2, "\n".join(lines[1 : _front_matter_end(lines) - 1]), "front matter"))  # metadata: no claim, but an id in it is real
     block: list[str] = []
     first = 0
     inside = False
@@ -1540,7 +1554,7 @@ def headings_and_code(text: str) -> list[tuple[int, str]]:
         line = lines[number]
         if number in markers:
             if inside:
-                found.append((first, "\n".join(block)))
+                found.append((first, "\n".join(block), "code"))
                 block = []
             else:
                 first = number + 1
@@ -1548,7 +1562,7 @@ def headings_and_code(text: str) -> list[tuple[int, str]]:
         elif inside:
             block.append(line)
         elif _HEADING.fullmatch(line):
-            found.append((number + 1, line.lstrip("# ").strip()))
+            found.append((number + 1, line.lstrip("# ").strip(), "heading"))
     return found
 
 
@@ -1596,6 +1610,27 @@ def untagged_figures(text: str) -> list[int]:
     return hits
 
 
+_CITATION_LIKE = re.compile(r"[a-z0-9]+(?:\s*-\s*[a-z0-9]+)*\s*-\s*[0-9]{1,4}\.?", re.I)
+
+
+def malformed_citations(block: str) -> list[str]:
+    """Bracketed text that looks like a claim id but that no claim has: a wrong case, a missing digit, a space or an
+    invisible character inside the brackets, a full stop after the id, or two ids split by a semicolon."""
+    found: list[str] = []
+    plain = re.sub(r"`[^`\n]*`", " ", block)
+    for match in re.finditer(r"\[([^\[\]]{1,120})\](?!\()", plain):
+        if TAG_RE.fullmatch(match.group(0)):
+            continue
+        if any(_CITATION_LIKE.fullmatch(part.strip()) for part in re.split(r"[,;]", folded(match.group(1)))):
+            found.append(" ".join(match.group(0).split())[:60])
+    return found
+
+
+def _blank_comments(text: str) -> str:
+    """The text with the inside of every HTML comment made blank, line ends kept."""
+    return re.sub(r"<!--.*?-->", lambda match: re.sub(r"[^\n]", " ", match.group(0)), text, flags=re.S)
+
+
 def _tags(paragraph: str) -> list[str]:
     return [item.strip() for group in TAG_RE.findall(paragraph) for item in group.split(",")]
 
@@ -1604,7 +1639,8 @@ def cmd_prose(args) -> int:
     """Prints one packet per prose paragraph: the paragraph and the statements of the claims it cites.
 
     A reviewer who sees only these packets can say whether a paragraph says more than the claims that
-    it cites, and whether a paragraph that cites nothing states a fact all the same.
+    it cites, and whether a paragraph that cites nothing states a fact all the same. A heading and the front
+    matter are shown too, with their kind, so that a fact cannot hide there.
     """
     load_manifest(args.run)
     by_id = {row["claim"]["id"]: row["claim"] for row in load_claims(args.run) if row["claim"] and isinstance(row["claim"].get("id"), str)}
@@ -1616,10 +1652,12 @@ def cmd_prose(args) -> int:
             text = read_text_exact(path)
         except (OSError, ValueError) as error:
             raise GateError(f"cannot read {path}: {error}") from error
-        for line, body in paragraphs(text):
+        units = [(line, body, "prose") for line, body in paragraphs(text)]
+        units += [unit for unit in headings_and_code(text) if unit[2] != "code"]
+        for line, body, kind in sorted(units, key=lambda unit: unit[0]):
             tags = list(dict.fromkeys(_tags(body)))
             if tags or not args.cited_only:
-                packets.append({"file": labels[path], "line": line, "text": body, "cited": [{"id": tag, "statement": str(by_id[tag].get("statement", ""))} for tag in tags if tag in by_id]})
+                packets.append({"file": labels[path], "line": line, "kind": kind, "text": body, "cited": [{"id": tag, "statement": str(by_id[tag].get("statement", ""))} for tag in tags if tag in by_id]})
     packets = packets[args.offset :]
     if args.limit:
         packets = packets[: args.limit]
@@ -1650,6 +1688,7 @@ def cmd_render(args) -> int:
     warnings: list[str] = []
     untagged: list[str] = []
     cited: set[str] = set()
+    prose_cited: set[str] = set()
     for path in files:
         try:
             text = read_text_exact(path)
@@ -1668,9 +1707,13 @@ def cmd_render(args) -> int:
             failures.append(f"{name_of}:{unclosed}: unclosed_code_fence")
         for line in untagged_figures(text):
             untagged.append(f"{name_of}:{line}")
+        for _, block in paragraphs(_blank_comments(text), split_items=False):
+            prose_cited.update(_tags(block))  # an id that only a comment holds is not on the page
         # An id in a heading or in a code block has to be a real one, too, although neither is read as a claim.
         # A conflict is cited on both sides in one block: a paragraph, or the whole of a list or a table.
-        for _, block in paragraphs(text, split_items=False) + headings_and_code(text):
+        for line, block in [*paragraphs(text, split_items=False), *[unit[:2] for unit in headings_and_code(text)]]:
+            for bad in malformed_citations(block):
+                failures.append(f"{name_of}:{line}: malformed_citation:{bad}")
             tags = _tags(block)
             for tag in tags:
                 cited.add(tag)
@@ -1722,8 +1765,8 @@ def cmd_render(args) -> int:
         print(f"  WARN {item}: read it; quote it fenced in the report and remove it if a source wrote it as an instruction")
     for item in untagged[:30]:
         print(f"  WARN {item}: a paragraph with a number and no claim id; tag the sentence or remove the number")
-    if not cited:
-        print("  FAIL no claim is cited: every factual sentence ends with a claim id in square brackets")
+    if not prose_cited:
+        print("  FAIL no claim is cited in the text itself (an id in a comment, a heading, front matter or code does not count): every factual sentence ends with a claim id in square brackets")
         return 1
     return 1 if failures else 0
 
@@ -1750,6 +1793,7 @@ def _index_lock(index: Path):
             raise GateError(f"{lock} is held by another `finish` (or cannot be removed): try again in a moment")
         try:
             descriptor = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+            made = os.fstat(descriptor)
             os.close(descriptor)
             break
         except FileExistsError:
@@ -1785,7 +1829,9 @@ def _index_lock(index: Path):
         yield
     finally:
         try:
-            os.unlink(lock)
+            now_there = os.lstat(lock)
+            if (now_there.st_ino, now_there.st_mtime_ns) == (made.st_ino, made.st_mtime_ns):
+                os.unlink(lock)  # not the lock of a session that took ours over while we stalled
         except OSError:
             pass
 
@@ -1853,6 +1899,10 @@ def cmd_finish(args) -> int:
         manifest["prose"] = {"reviewed_by": prose_by} if prose_by else {"reviewed_by": None, "reason": no_prose}
     index = paths["base"].parent / "INDEX.md"
     with _index_lock(index):
+        try:
+            before = read_text_exact(paths["manifest"])
+        except (OSError, ValueError) as error:
+            raise GateError(f"cannot read {paths['manifest']}: {error}") from error
         manifest.update(
             {
                 "status": args.status,
@@ -1877,13 +1927,20 @@ def cmd_finish(args) -> int:
             skill=_cell(manifest.get("skill") or ""),
         )
         try:
-            existing = split_lines(read_text_exact(index)) if index.is_file() else []
-        except (OSError, ValueError) as error:
-            raise GateError(f"cannot read {index}: {error}") from error
-        kept = [line for line in existing if line.strip() and not _is_index_row(line, manifest["slug"])]
-        if not any(line.startswith("| date |") for line in kept):
-            kept = header.rstrip("\n").split("\n") + kept
-        write_text_atomic(index, "\n".join(kept + [row]) + "\n")
+            try:
+                existing = split_lines(read_text_exact(index)) if index.is_file() else []
+            except (OSError, ValueError) as error:
+                raise GateError(f"cannot read {index}: {error}") from error
+            kept = [line for line in existing if line.strip() and not _is_index_row(line, manifest["slug"])]
+            if not any(line.startswith("| date |") for line in kept):
+                kept = header.rstrip("\n").split("\n") + kept
+            try:
+                write_text_atomic(index, "\n".join(kept + [row]) + "\n")
+            except OSError as error:
+                raise GateError(f"cannot write {index}: {error}") from error
+        except BaseException:
+            write_text_atomic(paths["manifest"], before)  # a run that is not in the index is not finished
+            raise
     print(f"{manifest['slug']}: {args.status}; index row written to {index}")
     return 0
 
